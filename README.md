@@ -1,7 +1,7 @@
-# フライングみっちー v2.0 試遊版
+# フライングみっちー v2.0
 
-現行版の a99773b を元にした独立版。Three.js とゲーム素材はこのフォルダに同梱しています。
-バンドル生成や npm install は不要です。現行版のベストスコアと設定は変更しません。
+[フライングみっちーを遊ぶ](https://flying.kanachi.art/)。Three.js とゲーム素材はこのフォルダに同梱しています。
+バンドル生成や npm install は不要です。同じサイト・ブラウザに残る旧版のベストスコアは、CLASSICの各コースで新旧の高い方を採用します。旧版の保存データは変更しません。
 
 ## ローカル試遊
 
@@ -35,12 +35,8 @@ npm.cmd start
 | 宇宙 | 200 WALL |
 | 街 | エンドレス。20 WALL ごとに星で +10 |
 
-## GitHub Pages への公開準備
+## 公開と復元
 
-1. 新規リポジトリにこのフォルダの中身を配置し、直下に index.html がある状態にします。
-2. Settings → Pages で Deploy from a branch を選び、main の /(root) を指定します。
-3. 公開後は同じブランチのファイルを更新します。ocean*.js や ocean.css を含むすべてのモジュールと素材が必要です。
+GitHub Pages は kanachi0707/flyingmitchie の main 直下から配信します。独自ドメインの CNAME と Google Analytics は旧版から引き継いでいます。
 
-OGP は kanachi0707/flyingmitchie-v2 を仮定しています。公開 URL が異なる場合は index.html の og:url、og:image、twitter:image を更新します。
-旧版の独自ドメイン設定と Google Analytics タグは引き継いでいません。
-画像と音源も配信対象です。公開前に利用条件を確認してください。
+旧版はタグ v1.0（a99773b）に保存。v2.0 の公開直後に旧版へ戻す場合は、最新の main を取得したクリーンな作業ツリーで `git revert -m 1 v2.0` を実行し、差分と動作を確認してから `git push origin main` します。以後の更新がある場合は競合や追加の差分を確認してください。強制 push は不要です。

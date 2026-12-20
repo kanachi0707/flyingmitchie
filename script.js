@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
 import { createOcean, goalLabel } from "./ocean.js?v=2.1.0";
 import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.0";
@@ -11,7 +12,6 @@ import { createClassicScenery } from "./classic-scenery.js";
     window.__penguinReady = true;
     window.__bundleReadyStage = "boot";
 
-  const STORAGE_KEY = "flying-micchi-bests-v2";
   const SETTINGS_KEY = "flying-micchi-settings-v2";
   const SETTINGS_VERSION = 2;
   const ASSET_VERSION = "2.0";
@@ -698,25 +698,6 @@ import { createClassicScenery } from "./classic-scenery.js";
       lookYFactor: 0.1,
       lookZ: -18
     };
-  }
-
-  function loadBests() {
-    const fallback = { sky: 0, sea: 0, space: 0, city: 0, ocean: 0, oceanTime: 0, oceanCombo: 0 };
-
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      return {
-        sky: Number(raw.sky) || 0,
-        sea: Number(raw.sea) || 0,
-        space: Number(raw.space) || 0,
-        city: Number(raw.city) || 0,
-        ocean: Number(raw.ocean) || 0,
-        oceanTime: Number(raw.oceanTime) || 0,
-        oceanCombo: Number(raw.oceanCombo) || 0
-      };
-    } catch {
-      return fallback;
-    }
   }
 
   function saveBests() {
