@@ -4,6 +4,29 @@ import {
   createOceanRun, GOAL_DISTANCE, isMilestone, MID, rankForRun, RING_COUNT
 } from "../ocean-run.js";
 
+test("all 10 km of pickups exist before flight and keep their identities on retry", () => {
+  const run = createOceanRun();
+  const originals = new Set(run.items);
+  assert.equal(originals.size,750);
+  for (let pass=0; pass<2; pass++) {
+    const counts = {ring:0, fork:0, fish:0, star:0};
+    let last = 0;
+    for (const item of run.items) {
+      assert.ok(originals.has(item));
+      assert.equal(item.taken,false);
+      assert.ok(item.distance >= last && item.distance <= GOAL_DISTANCE);
+      if (item.kind === "star") assert.notEqual(item.index % 8,2);
+      counts[item.kind]++;
+      last = item.distance;
+    }
+    assert.deepEqual(counts,{ring:453, fork:225, fish:57, star:15});
+    assert.equal(last,9990);
+    for (let i=0; i<100; i++) run.step(1/60,0,MID,()=>{});
+    assert.equal(run.rings,1);
+    run.reset();
+  }
+});
+
 test("rank uses collected rows, not score or bonus items", () => {
   assert.equal(RING_COUNT, 453);
   for (const [rings, grade] of [[0,"C"],[181,"C"],[182,"B"],[317,"B"],

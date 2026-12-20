@@ -20,6 +20,17 @@ export function prepareClassicLoop(buffer, key) {
   return { loopStart: fade / buffer.sampleRate, loopEnd: end / buffer.sampleRate };
 }
 
+export async function prepareBgm(ctx, track, signal) {
+  if (!ctx || ctx.state === "closed") throw new Error("Audio context unavailable");
+  const response = await fetch(track.src, { signal });
+  if (!response.ok) throw new Error("BGM unavailable");
+  const bytes = await response.arrayBuffer();
+  signal.throwIfAborted();
+  const buffer = await ctx.decodeAudioData(bytes);
+  signal.throwIfAborted();
+  return {buffer, bounds:prepareClassicLoop(buffer,track.key)};
+}
+
 export function createClassicBgm() {
   let active;
 
@@ -40,19 +51,16 @@ export function createClassicBgm() {
     return source.loopStart + (elapsed - source.loopEnd) % (source.loopEnd - source.loopStart);
   }
 
-  async function play(ctx, track, volume, fallback, preview = null) {
+  async function play(ctx, track, volume, fallback, preview = null, prepared) {
     stop();
     const session = { request: new AbortController() };
     active = session;
     try {
       if (ctx?.state !== "running") throw new Error("Audio context unavailable");
-      const response = await fetch(track.src, { signal: session.request.signal });
-      if (!response.ok) throw new Error("BGM unavailable");
-      const bytes = await response.arrayBuffer();
+      const data = prepared === undefined ? await prepareBgm(ctx,track,session.request.signal) : prepared;
       if (active !== session) return;
-      const buffer = await ctx.decodeAudioData(bytes);
-      if (active !== session) return;
-      const bounds = prepareClassicLoop(buffer, track.key);
+      if (!data) throw new Error("BGM unavailable");
+      const {buffer, bounds} = data;
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       gain.gain.value = volume;

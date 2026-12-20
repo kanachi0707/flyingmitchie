@@ -1,8 +1,8 @@
 import * as THREE from "./vendor/three.module.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOceanWorld } from "./ocean-world.js?v=2.1.2";
+import { createOceanWorld } from "./ocean-world.js?v=2.1.3";
 import { createFinish, FINISH_SECONDS } from "./ocean-finish.js?v=2.1.0";
-import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.0";
+import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.3";
 
 export const goalLabel = GOAL_DISTANCE.toLocaleString("en-US") + "m";
 
@@ -145,6 +145,8 @@ function makeRing(rainbow, compact) {
 function makeEffects(scene) {
   const shard = new THREE.OctahedronGeometry(.1);
   const sparks = new THREE.InstancedMesh(shard,new THREE.MeshBasicMaterial(),80);
+  // Allocate the vertex colour buffer before the first ring burst.
+  sparks.setColorAt(0,new THREE.Color(0xffffff));
   const particles = Array.from({length:80},()=>({life:0,pos:new THREE.Vector3(),v:new THREE.Vector3()}));
   const dummy = new THREE.Object3D();
   dummy.scale.setScalar(0);
@@ -198,7 +200,7 @@ function makeEffects(scene) {
 }
 
 export function createOcean(playSound, compact = false) {
-  const run = createOceanRun();
+  let run;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(65,1,.1,800);
   const world = createOceanWorld(scene, compact);
@@ -211,11 +213,10 @@ export function createOcean(playSound, compact = false) {
   const templates = {
     ring:makeRing(false,compact), fork:makeRing(true,compact), fish:makeFish(compact), star:makeStar()
   };
-  const models = run.items.map(item => {
-    const model = templates[item.kind].clone();
-    scene.add(model);
-    return model;
-  });
+  const models = new Map();
+  const pickups = new THREE.Group();
+  scene.add(pickups);
+  let first = 0, end = 0;
   const effects = makeEffects(scene);
   const hud = Object.fromEntries([...document.querySelectorAll("[data-ocean]")].map(el=>[el.dataset.ocean,el]));
   let bank = 0;
@@ -225,6 +226,50 @@ export function createOcean(playSound, compact = false) {
   let finishElapsed = 0;
   let zoneIndex = -1;
   let milestone;
+  async function prepare(renderer, progress) {
+    pickups.clear();
+    first = end = 0;
+    if (run) run.reset();
+    else run = createOceanRun();
+    world.prepare(GOAL_DISTANCE);
+    const {items} = run;
+    for (let i=0; i<items.length; i++) {
+      const item = items[i];
+      if (!models.has(item)) models.set(item,templates[item.kind].clone());
+      models.get(item).position.set(item.x,item.y,-item.distance);
+      if ((i+1)%128 === 0) await progress(Math.floor(10 + 50*(i+1)/items.length));
+    }
+    await progress(60);
+
+    // All copies share geometry and materials. Draw one of each, including
+    // normally hidden effects and landmarks, on the actual output framebuffer.
+    pickups.add(...Object.values(templates));
+    const hidden = [], culled = [];
+    scene.traverse(object => {
+      if (!object.visible) hidden.push(object);
+      if (object.frustumCulled) culled.push(object);
+      object.visible = true;
+      object.frustumCulled = false;
+    });
+    try {
+      await renderer.compileAsync(scene,camera);
+      await progress(75);
+      renderer.setScissor(0,0,2,2);
+      renderer.setScissorTest(true);
+      for (let i=0; i<ZONE_NAMES.length; i++) {
+        const distance = (i+.5)*GOAL_DISTANCE/ZONE_NAMES.length;
+        world.update(camera,distance,0,bird.position,i+.5);
+        if (i===0) scene.traverse(object => { object.visible = true; });
+        renderer.render(scene,camera);
+        await progress(78+i*3);
+      }
+    } finally {
+      renderer.setScissorTest(false);
+      for (const object of hidden) object.visible = false;
+      for (const object of culled) object.frustumCulled = true;
+      pickups.clear();
+    }
+  }
   function showCount(label) {
     hud.countdown.hidden = false;
     hud.countdown.textContent = label;
@@ -283,7 +328,6 @@ export function createOcean(playSound, compact = false) {
     hud.hint.hidden = run.elapsed>4 || run.combo>2;
   }
   function reset() {
-    run.reset();
     finishElapsed = 0;
     hud.finish.hidden = true;
     milestone?.cancel();
@@ -310,28 +354,41 @@ export function createOcean(playSound, compact = false) {
     bird.visible = !demo;
     aura.update(run,demo);
     const zone = demo ? (result ? ZONE_NAMES.length : 1.5) : distance/GOAL_DISTANCE*ZONE_NAMES.length;
-    world(camera,distance,time,bird.position,zone);
+    world.update(camera,distance,time,bird.position,zone,demo);
     finish(GOAL_DISTANCE-distance,finishElapsed,demo,x,y,aspect);
-    run.items.forEach((item,i)=>{
-      const model = models[i];
+    if (demo || distance >= GOAL_DISTANCE) {
+      if (pickups.children.length) pickups.clear();
+    } else updatePickups(distance,time);
+    effects.wind.visible = !demo && countdown <= 0 && run.distance < GOAL_DISTANCE;
+    if (demo) effects.sparks.visible = false;
+    else effects.update(dt,run);
+    renderer.render(scene,camera);
+  }
+  function updatePickups(distance,time) {
+    const items = run.items;
+    while (end < items.length && items[end].distance <= distance+212) {
+      pickups.add(models.get(items[end++]));
+    }
+    while (first < end && items[first].distance <= distance-5) {
+      pickups.remove(models.get(items[first++]));
+    }
+    for (let i=first; i<end; i++) {
+      const item = items[i];
+      const model = models.get(item);
       const z = distance-item.distance;
-      model.visible = !demo && run.distance < GOAL_DISTANCE && !item.taken && item.distance <= GOAL_DISTANCE && z>=-212 && z<5;
-      if(!model.visible) return;
-      model.position.set(item.x,item.y,z);
+      model.visible = !item.taken;
+      if(!model.visible) continue;
+      model.position.z = z;
       if (item.kind === "star") {
         model.rotation.set(0, .45*Math.sin(time*3), .16*Math.sin(time*4));
         model.scale.setScalar(Math.min(1,(z+212)/26) * (1+.06*Math.sin(time*6)));
-        return;
+        continue;
       }
       model.rotation.z = item.kind==="fish" ? Math.sin(time*8)*.19 : time*.6;
       const isFish = item.kind === "fish";
       model.rotation.y = Math.sin(time*4+item.index) * (isFish ? .46 : .08);
       model.scale.setScalar(Math.min(1,(z+212)/26) * (isFish ? 1.26 : 1));
-    });
-    effects.wind.visible = !demo && countdown <= 0 && run.distance < GOAL_DISTANCE;
-    if (demo) effects.sparks.visible = false;
-    else effects.update(dt,run);
-    renderer.render(scene,camera);
+    }
   }
   function advance(dt,inputX,inputY) {
     if (run.distance >= GOAL_DISTANCE) {
@@ -369,6 +426,6 @@ export function createOcean(playSound, compact = false) {
     }
     return false;
   }
-  return {reset,advance,render,run, get countingDown() { return countdown > 0; },
-    get finished() { return run.distance >= GOAL_DISTANCE; }};
+  return {prepare,reset,advance,render,get run() { return run; }, get countingDown() { return countdown > 0; },
+    get finished() { return run?.distance >= GOAL_DISTANCE; }};
 }

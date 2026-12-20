@@ -25,7 +25,7 @@ const STAR_COUNT = 15;
 const STAR_SECTION = Math.floor(GOAL_DISTANCE / SPACING / STAR_COUNT);
 
 function randomStarRow(section) {
-  // Leave enough room between sections to recycle the star beyond the visible range.
+  // Keep stars spaced out across the course.
   const start = section * STAR_SECTION + 7;
   let row;
   do {
@@ -48,16 +48,8 @@ function route(i, alternate = false) {
 
 export function createOceanRun() {
   const items = [];
-  for (let i = 0; i < 16; i++) {
-    // Prefer the higher-value ring when both paths are in aura range.
-    if (i % 8 >= 4) items.push({ offset: i, kind: "fork" });
-    items.push({ offset: i, kind: "ring" });
-    if (i % 8 === 2) items.push({ offset: i, kind: "fish" });
-  }
-  const starItem = { kind: "star" };
-  items.push(starItem);
-  let starRows;
-  let starIndex;
+  const stars = [];
+  let nextItem = 0;
   const run = { items, reset, step };
   function place(item, i) {
     const pickup = item.kind === "fish" || item.kind === "star";
@@ -73,9 +65,11 @@ export function createOceanRun() {
       score: 0, combo: 0, maxCombo: 0, rings: 0, fish: 0, boost: 0, remaining: 0,
       stars: 0, aura: 0, rainbows: 0
     });
-    starRows = Array.from({length: STAR_COUNT}, (_, section) => randomStarRow(section));
-    starIndex = 0;
-    items.forEach(item => place(item, item === starItem ? starRows[0] : item.offset));
+    nextItem = 0;
+    for (const item of items) item.taken = false;
+    stars.forEach((star,section) => place(star,randomStarRow(section)));
+    // Stable sort preserves fork priority when the aura spans both routes.
+    items.sort((a,b) => a.distance - b.distance);
   }
   function advanceTimers(dt) {
     run.remaining = Math.max(0, run.remaining - dt);
@@ -97,17 +91,10 @@ export function createOceanRun() {
     const dy = (targetY - run.y) * (1 - Math.exp(-dt * 10));
     run.elapsed += dt;
     let advanced = 0;
-    // At 60 Hz or a 0.1 s catch-up step, at most one pickup plane is crossed.
-    for (const item of items) {
-      if (item.distance < start - 25) {
-        if (item === starItem) {
-          if (starIndex + 1 >= starRows.length) continue;
-          place(item, starRows[++starIndex]);
-        } else {
-          place(item, item.index + 16);
-        }
-      }
-      if (item.taken || item.distance <= start || item.distance > run.distance) continue;
+    // Only visit newly crossed planes, even though the entire route is resident.
+    while (nextItem < items.length && items[nextItem].distance <= run.distance) {
+      const item = items[nextItem++];
+      if (item.taken || item.distance <= start) continue;
       const t = (item.distance - start) / travel;
       const fish = item.kind === "fish";
       const star = item.kind === "star";
@@ -144,6 +131,14 @@ export function createOceanRun() {
     run.x += dx;
     run.y += dy;
   }
+  for (let i = 0; i < RING_COUNT; i++) {
+    if (i % 8 === 2) items.push({kind:"fish", index:i});
+    if (i % 8 >= 4) items.push({kind:"fork", index:i});
+    items.push({kind:"ring", index:i});
+  }
+  for (const item of items) place(item,item.index);
+  for (let i = 0; i < STAR_COUNT; i++) stars.push({kind:"star"});
+  items.push(...stars);
   reset();
   return run;
 }

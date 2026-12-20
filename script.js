@@ -1,10 +1,10 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.2";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.3";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.2";
-import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.0";
-import { createClassicBgm } from "./classic-bgm.js?v=2.0.5";
+import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.3";
+import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.3";
 import { createSpaceDebris } from "./space-debris.js";
 import { createClassicScenery } from "./classic-scenery.js";
 
@@ -317,6 +317,11 @@ import { createClassicScenery } from "./classic-scenery.js";
   const resultTopHomeButton = document.querySelector("#resultTopHomeButton");
   const gameModeButton = document.querySelector("#gameModeButton");
   const oceanButton = document.querySelector("#oceanButton");
+  const oceanLoading = document.querySelector("#oceanLoading");
+  const loadingBar = oceanLoading.querySelector("progress");
+  const loadingPercent = document.querySelector("#loadingPercent");
+  const loadingStep = document.querySelector("#loadingStep");
+  oceanLoading.addEventListener("cancel", event => event.preventDefault());
   const oceanHud = document.querySelector("#oceanHud");
   const rushTime = document.querySelector("#rushTime");
   const pauseButton = document.querySelector("#pauseButton");
@@ -3484,7 +3489,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
   }
 
-  async function syncStageBgm(reset = false, trackType = "main", modeKey = state.modeKey) {
+  async function syncStageBgm(reset = false, trackType = "main", modeKey = state.modeKey, prepared) {
     stopBgmTracks(false);
     if (!state.soundEnabled) return;
 
@@ -3498,7 +3503,7 @@ import { createClassicScenery } from "./classic-scenery.js";
           return;
         }
         void playHtmlStageBgm(reset, trackType, modeKey);
-      });
+      }, null, prepared);
       return;
     }
     await playHtmlStageBgm(reset, trackType, modeKey);
@@ -4106,7 +4111,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
-    if (state.paused) {
+    if (state.paused || oceanLoading.open) {
       requestAnimationFrame(tick);
       return;
     }
@@ -4306,6 +4311,39 @@ import { createClassicScenery } from "./classic-scenery.js";
     return ensureScenePromise;
   }
 
+  function loadingProgress(percent) {
+    loadingBar.value = percent;
+    loadingPercent.textContent = percent + "%";
+    const step = percent < 10 ? "海と空を準備中"
+      : percent < 60 ? "10,000mのコースを生成中"
+      : percent < 78 ? "キャラクターとエフェクトを準備中"
+      : percent <= 90 ? "5つのエリアを描画中"
+      : percent < 100 ? "BGMを準備中" : "準備完了";
+    if (loadingStep.textContent !== step) loadingStep.textContent = step;
+    return new Promise(resolve => requestAnimationFrame(resolve));
+  }
+
+  async function prepareOceanAudio() {
+    if (!state.soundEnabled || !audioContext) return null;
+    const request = new AbortController();
+    let timer;
+    try {
+      return await Promise.race([
+        prepareBgm(audioContext,SOUNDTRACKS.ocean,request.signal),
+        new Promise(resolve => {
+          timer = setTimeout(() => {
+            request.abort();
+            resolve(null);
+          }, 12000);
+        })
+      ]);
+    } catch {
+      return null; // Use the existing HTML audio fallback if decoding fails.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function startMode(modeKey) {
     if (startModePromise) {
       return startModePromise;
@@ -4316,12 +4354,31 @@ import { createClassicScenery } from "./classic-scenery.js";
       unlockResultBgmTracks();
       unlockSfxTracks();
       window.__lastSceneInitError = "";
+      const rush = modeKey === "ocean";
+      if (rush) {
+        stopBgmTracks(true);
+        keyboard.clear();
+        oceanLoading.showModal();
+        await loadingProgress(0);
+      }
       await requestPortraitLock();
       const ready = await ensureScene({ interactive: true });
       if (!ready) {
         return false;
       }
 
+      let prepared;
+      if (rush) {
+        const audio = prepareOceanAudio();
+        await loadingProgress(10);
+        await ocean.prepare(renderer,loadingProgress);
+        if (state.soundEnabled) await loadingProgress(95);
+        prepared = await audio;
+        await loadingProgress(100);
+        // Paint the last progress update before starting the game clock.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        oceanLoading.close();
+      }
       const mode = MODES[modeKey];
       state.modeKey = modeKey;
       state.previewModeKey = modeKey === "ocean" ? "sea" : modeKey;
@@ -4368,11 +4425,18 @@ import { createClassicScenery } from "./classic-scenery.js";
         resetBursts();
       }
 
-      await syncStageBgm(true, "main", modeKey);
+      await syncStageBgm(true, "main", modeKey, prepared);
       if (modeKey !== "ocean") playSfx("stage");
       setMessage("");
       return true;
-    })().finally(() => {
+    })().catch(error => {
+      if (modeKey !== "ocean") throw error;
+      console.error(error);
+      openIntro();
+      setMessage("コースの準備に失敗しました。もう一度お試しください。");
+      return false;
+    }).finally(() => {
+      if (oceanLoading.open) oceanLoading.close();
       startModePromise = null;
     });
 
@@ -4590,7 +4654,6 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   bindUiEvent(oceanButton, "click", () => {
     closeHowToPlay();
-    setMessage("Loading...");
     void startMode("ocean");
   });
 
@@ -4816,7 +4879,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }, { passive: true });
 
   window.addEventListener("keydown", (event) => {
-    if (state.paused) return;
+    if (state.paused || oceanLoading.open) return;
     if (state.screen === "intro" && howToPlayModal.hidden && !event.target.closest?.("button") && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       void startMode("ocean");

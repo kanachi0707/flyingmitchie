@@ -154,7 +154,7 @@ const cloudShapes = {
   twin: [[0,0,33,5,13], [-16,5,13,11,11], [-10,10,9,9,9], [13,6,11,10,10], [24,2,9,5,7]]
 };
 
-// Batch the scenery by shape. Recycling the same islands keeps draw calls constant.
+// Store the full course as instance matrices, upload only the visible 448 m.
 function scenery(scene) {
   const rock = new THREE.DodecahedronGeometry(1, 0);
   const cone = new THREE.CylinderGeometry(.78, 1, 1, 9);
@@ -172,7 +172,6 @@ function scenery(scene) {
     dummy.updateMatrix();
     groups.get(shape).push({matrix:dummy.matrix.clone(), tint, z, island});
   }
-  const islands = [];
   for (let i = 0; i < 14; i++) {
     const s = i % 2 ? 1 : -1;
     const x = s * (44 + (i * 23 % 47));
@@ -180,7 +179,6 @@ function scenery(scene) {
     const r = 11 + (i * 7 % 12);
     const h = 5 + i * 29 % 21;
     island = {x,z};
-    islands.push(island);
     add(cone,z,x,-.23,[r*1.45,2.3,r*1.3],0x3cdbcb);
     add(cone,z,x,.42,[r*1.3,2.4,r*1.18],0xffe1a2);
     for (let j = -1; j <= 1; j++) {
@@ -238,25 +236,42 @@ function scenery(scene) {
     parts.mesh = mesh;
     scene.add(mesh);
   }
-  const scaled = new THREE.Matrix4();
-  return (distance, cliffs) => {
-    for (const bank of islands) {
-      const cycle = Math.floor((46-bank.z-distance)/448);
-      const seed = bank.x*7.41 + cycle*12.11;
-      bank.shift = Math.sign(bank.x) * (9 + 13*Math.cos(seed));
-      bank.stretch = .95 + .25*Math.sin(seed) + cliffs*1.15;
-    }
+  function prepare(length) {
+    // The title demo needs just the first segment; expand once before flight.
+    const cycles = Math.ceil(length / 448) + 1;
     for (const parts of groups.values()) {
-      parts.forEach(({z,matrix,island},i) => {
-        matrix.elements[14] = 46 - THREE.MathUtils.euclideanModulo(46-z-distance,448);
-        if (!island) return parts.mesh.setMatrixAt(i,matrix);
-        scaled.makeScale(1,island.stretch,1).multiply(matrix);
-        scaled.elements[12] += island.shift;
+      for (const part of parts) {
+        if (part.placements?.length >= cycles * 16) continue;
+        part.placements = new Float32Array(cycles * 16);
+        for (let i=0; i<cycles; i++) {
+          const offset = i*16;
+          part.matrix.toArray(part.placements,offset);
+          part.placements[offset+14] = part.z - 448*i;
+          if (!part.island) continue;
+          const seed = part.island.x*7.41 - i*12.11;
+          part.placements[offset+12] += Math.sign(part.island.x) * (9 + 13*Math.cos(seed));
+          for (const j of [1,5,9,13]) part.placements[offset+j] *= .95 + .25*Math.sin(seed);
+        }
+      }
+    }
+  }
+  prepare(448);
+  const scaled = new THREE.Matrix4();
+  function move(distance, cliffs) {
+    for (const parts of groups.values()) {
+      parts.forEach(({z,matrix,island,placements},i) => {
+        const cycle = Math.max(0, Math.ceil((distance+z-46)/448));
+        scaled.fromArray(placements,cycle*16);
+        scaled.elements[14] += distance;
+        if (island && cliffs) {
+          for (const j of [1,5,9,13]) scaled.elements[j] += matrix.elements[j]*cliffs*1.15;
+        }
         parts.mesh.setMatrixAt(i,scaled);
       });
       parts.mesh.instanceMatrix.needsUpdate = true;
     }
-  };
+  }
+  return {prepare,move};
 }
 
 function makeLandmarks(scene) {
@@ -349,8 +364,8 @@ export function createOceanWorld(scene, compact = false) {
   water.renderOrder = 1;
   scene.add(sky,water);
   const landmarks = makeLandmarks(scene);
-  const move = scenery(scene);
-  return (camera,distance,time,position,zone = 1) => {
+  const {prepare,move} = scenery(scene);
+  function update(camera,distance,time,position,zone = 1, demo = false) {
     // Crossfade on both sides of each 2 km marker.
     const phase = Math.max(0,zone - .5);
     const index = Math.floor(phase);
@@ -370,7 +385,8 @@ export function createOceanWorld(scene, compact = false) {
     uniforms.bird.value.copy(position);
     sky.position.copy(camera.position);
     const cliffs = THREE.MathUtils.smoothstep(zone,1.7,2.1) * (1-THREE.MathUtils.smoothstep(zone,2.9,3.3));
-    move(distance,cliffs);
+    move(demo ? distance%448 : distance,cliffs);
     landmarks(distance,time,zone);
-  };
+  }
+  return {prepare,update};
 }
