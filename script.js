@@ -1,7 +1,8 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.0";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.2";
+import { createOceanResolution } from "./ocean-resolution.js?v=2.1.2";
 import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.0";
 import { createClassicBgm } from "./classic-bgm.js?v=2.0.5";
 import { createSpaceDebris } from "./space-debris.js";
@@ -421,6 +422,8 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   let renderer;
   let ocean;
+  let oceanResolution;
+  const renderSize = new THREE.Vector2();
   let scene;
   let camera;
   let ambientLight;
@@ -4084,6 +4087,20 @@ import { createClassicScenery } from "./classic-scenery.js";
     });
   }
 
+  function showingOcean() {
+    return state.screen === "intro"
+      || (state.modeKey === "ocean" && (state.running || state.screen === "result"))
+      || (state.screen === "music" && state.musicTrackKey === "ocean");
+  }
+
+  function resizeRenderer(viewport) {
+    renderSize.set(viewport.width, viewport.height);
+    oceanResolution.resize(viewport.width, viewport.height, window.devicePixelRatio || 1);
+    renderer.setDrawingBufferSize(viewport.width, viewport.height, oceanResolution.ratio(showingOcean()));
+    renderer.domElement.style.width = viewport.width + "px";
+    renderer.domElement.style.height = viewport.height + "px";
+  }
+
   function tick(now) {
     if (!renderer || !scene || !camera) {
       return;
@@ -4097,10 +4114,11 @@ import { createClassicScenery } from "./classic-scenery.js";
     const delta = Math.min(0.05, frame);
     state.lastFrame = now;
     state.time += delta;
-    const rush = state.modeKey === "ocean" && (state.running || state.screen === "result");
-    const oceanPreview = state.screen === "music" && state.musicTrackKey === "ocean";
-    if (state.screen === "intro" || rush || oceanPreview) {
-      if (rush && state.running) {
+    const oceanView = showingOcean();
+    const ratio = oceanResolution.ratio(oceanView, frame);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (oceanView) {
+      if (state.running) {
         const dt = Math.min(.25, frame);
         if (!ocean.countingDown) updateKeyboard(dt);
         const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4);
@@ -4158,9 +4176,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     ensureScenePromise = (async () => {
       try {
       const viewport = getViewportMetrics();
+      const compactOcean = state.deviceMode.key === "touch";
+      oceanResolution = createOceanResolution(compactOcean);
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setSize(viewport.width, viewport.height);
+      resizeRenderer(viewport);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       sceneRoot.append(renderer.domElement);
 
@@ -4247,7 +4266,7 @@ import { createClassicScenery } from "./classic-scenery.js";
         loadCityDecorationTextures()
       ]);
       mitchie = createMitchie(PENGUIN_SCALE);
-      ocean = createOcean(playSfx);
+      ocean = createOcean(playSfx, compactOcean);
       player = mitchie.root;
       sceneGroup.add(player);
 
@@ -4431,7 +4450,8 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
-    const viewportPoint = getViewportPoint(clientX, clientY);
+    // Touch deltas need only the size, not the viewport's current page position.
+    const viewportPoint = state.modeKey === "ocean" ? renderSize : getViewportPoint(clientX, clientY);
     const usableWidth = TRACK_HALF_WIDTH * 2 - 0.9;
     const usableHeight = (TRACK_TOP - 0.3) - (TRACK_BOTTOM + 0.38);
     const deltaX = ((clientX - state.touchStartClientX) / Math.max(viewportPoint.width, 1)) * usableWidth;
@@ -4846,7 +4866,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     camera.aspect = viewport.width / viewport.height;
     camera.fov = cameraRig.fov;
     camera.updateProjectionMatrix();
-    renderer.setSize(viewport.width, viewport.height);
+    resizeRenderer(viewport);
     pinSkyMountainsToViewportFloor();
   });
 

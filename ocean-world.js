@@ -14,16 +14,17 @@ const skies = [
 }));
 
 // Tileable ripples: two moving layers drive both the sun glitter and whitecaps.
-function makeRipples() {
-  const n = 256;
+function makeRipples(compact) {
+  const n = compact ? 128 : 256;
   const heights = new Float32Array(n * n);
   for (let k = 1; k <= 36; k++) {
     const angle = k * 2.4;
     const fx = Math.round(Math.sqrt(k) * Math.cos(angle) * 3);
     const fz = Math.round(Math.sqrt(k) * Math.sin(angle) * 5);
+    const amplitude = 1 / Math.pow(k, 0.72);
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
-        heights[j * n + i] += Math.sin((fx * i + fz * j) * 2 * Math.PI / n + k) / Math.pow(k, 0.72);
+        heights[j * n + i] += Math.sin((fx * i + fz * j) * 2 * Math.PI / n + k) * amplitude;
       }
     }
   }
@@ -32,8 +33,8 @@ function makeRipples() {
     for (let i = 0; i < n; i++) {
       const p = j * n + i;
       const h = heights[p];
-      data[p * 4] = THREE.MathUtils.clamp(128 + 420 * (h - heights[j * n + (i + 1) % n]), 0, 255);
-      data[p * 4 + 1] = THREE.MathUtils.clamp(128 + 350 * (h - heights[(p + n) % heights.length]), 0, 255);
+      data[p * 4] = THREE.MathUtils.clamp(128 + 420 * (n/256) * (h - heights[j * n + (i + 1) % n]), 0, 255);
+      data[p * 4 + 1] = THREE.MathUtils.clamp(128 + 350 * (n/256) * (h - heights[(p + n) % heights.length]), 0, 255);
       data[p * 4 + 2] = THREE.MathUtils.clamp(128 + 38 * h, 0, 255);
       data[p * 4 + 3] = 255;
     }
@@ -47,10 +48,12 @@ function makeRipples() {
   return map;
 }
 
-function createWater(uniforms) {
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(860, 520, 180, 155).rotateX(-Math.PI / 2),
+function createWater(uniforms, compact) {
+  const grid = new THREE.PlaneGeometry(860, 520, compact ? 72 : 180, compact ? 80 : 155);
+  const water = new THREE.Mesh(grid.rotateX(-Math.PI / 2),
     new THREE.ShaderMaterial({
       uniforms,
+      defines: compact ? { LIGHT_WATER: 1 } : {},
       vertexShader: `
         uniform float clock, travel;
         varying vec3 world;
@@ -74,11 +77,19 @@ function createWater(uniforms) {
           float dist = length(eye);
           eye /= dist;
           vec3 a = texture2D(ripples,p/35. + clock*vec2(.015,.031)).rgb - .5;
+          #ifdef LIGHT_WATER
+          vec3 b = vec3(0.);
+          #else
           vec3 b = texture2D(ripples,p/13. - clock*vec2(.021,.043)).rgb - .5;
+          #endif
           vec3 c = texture2D(ripples,p/163.).rgb - .5;
           vec3 normal = normalize(vec3(a.x*.6 + b.x*.31, 1., a.y*.7 + b.y*.47));
           float reflection = pow(1.-max(0.,dot(normal,eye)),3.);
+          #ifdef LIGHT_WATER
+          float shade = smoothstep(-.42,.56,c.z + world.y*.44);
+          #else
           float shade = smoothstep(-.42,.56,c.z + .13*sin(p.x*.17+p.y*.13) + world.y*.44);
+          #endif
           vec3 col = mix(deep,shallow,shade);
           col = mix(col,mix(shallow,horizon,.58),reflection*.79);
           col += shallow * max(0.,a.z+b.z*.5)*.45;
@@ -318,21 +329,25 @@ function makeLandmarks(scene) {
   };
 }
 
-export function createOceanWorld(scene) {
+export function createOceanWorld(scene, compact = false) {
   scene.fog = new THREE.FogExp2(0xc1f2ff, .0068);
   const light = new THREE.DirectionalLight(0xfff4cb, 2.2);
   light.position.set(-5,9,4);
   const ambient = new THREE.HemisphereLight(0xffffff,0x6fc4ff,1.8);
   scene.add(light, ambient);
   const uniforms = {
-    travel: {value:0}, clock: {value:0}, ripples: {value:makeRipples()},
+    travel: {value:0}, clock: {value:0}, ripples: {value:makeRipples(compact)},
     bird: {value:new THREE.Vector3()}, sunDir:{value:new THREE.Vector3()}, night:{value:0},
     horizon:{value:scene.fog.color}, zenith:{value:new THREE.Color()},
     deep:{value:new THREE.Color()}, shallow:{value:new THREE.Color()},
     sunlight:{value:light.color}
   };
   const sky = createSky(uniforms);
-  scene.add(sky,createWater(uniforms));
+  // Draw the water before the sky so depth testing can skip the hidden sky.
+  sky.renderOrder = 2;
+  const water = createWater(uniforms, compact);
+  water.renderOrder = 1;
+  scene.add(sky,water);
   const landmarks = makeLandmarks(scene);
   const move = scenery(scene);
   return (camera,distance,time,position,zone = 1) => {

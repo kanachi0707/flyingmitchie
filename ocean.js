@@ -1,14 +1,14 @@
 import * as THREE from "./vendor/three.module.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOceanWorld } from "./ocean-world.js?v=2.1.0";
+import { createOceanWorld } from "./ocean-world.js?v=2.1.2";
 import { createFinish, FINISH_SECONDS } from "./ocean-finish.js?v=2.1.0";
 import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.0";
 
 export const goalLabel = GOAL_DISTANCE.toLocaleString("en-US") + "m";
 
-function makeFish() {
+function makeFish(compact) {
   const fish = new THREE.Group();
-  const ball = new THREE.SphereGeometry(1,20,12);
+  const ball = compact ? new THREE.SphereGeometry(1,12,8) : new THREE.SphereGeometry(1,20,12);
   function part(x,y,z,w,h,d,color) {
     const mesh = new THREE.Mesh(ball,new THREE.MeshPhongMaterial({color,shininess:55}));
     mesh.scale.set(w,h,d);
@@ -108,9 +108,10 @@ function makeAura() {
   return {shell,update};
 }
 
-function makeRing(rainbow = false) {
+function makeRing(rainbow, compact) {
   const ring = new THREE.Group();
-  const tube = new THREE.TorusGeometry(RADIUS,rainbow ? .32 : .225,12,56);
+  const segments = compact ? 36 : 56;
+  const tube = new THREE.TorusGeometry(RADIUS,rainbow ? .32 : .225,compact ? 8 : 12,segments);
   let material;
   if (rainbow) {
     const colors = [];
@@ -127,10 +128,11 @@ function makeRing(rainbow = false) {
   }
   const rim = new THREE.MeshBasicMaterial({color:rainbow ? 0xffffff : 0xfff7ab});
   ring.add(new THREE.Mesh(tube,material));
-  ring.add(new THREE.Mesh(new THREE.TorusGeometry(RADIUS-.16,.064,6,56),rim));
-  const shine = new THREE.Mesh(new THREE.TorusGeometry(RADIUS,.07,6,56),rim);
+  const shine = new THREE.Mesh(new THREE.TorusGeometry(RADIUS,.07,compact ? 4 : 6,segments),rim);
   shine.position.z = rainbow ? .28 : .196;
   ring.add(shine);
+  if (compact) return ring;
+  ring.add(new THREE.Mesh(new THREE.TorusGeometry(RADIUS-.16,.064,6,56),rim));
   const gem = new THREE.OctahedronGeometry(.32);
   for(let i=0;i<4;i++){
     const marker = new THREE.Mesh(gem,rim);
@@ -145,6 +147,9 @@ function makeEffects(scene) {
   const sparks = new THREE.InstancedMesh(shard,new THREE.MeshBasicMaterial(),80);
   const particles = Array.from({length:80},()=>({life:0,pos:new THREE.Vector3(),v:new THREE.Vector3()}));
   const dummy = new THREE.Object3D();
+  dummy.scale.setScalar(0);
+  dummy.updateMatrix();
+  for (let i=0; i<sparks.count; i++) sparks.setMatrixAt(i,dummy.matrix);
   sparks.frustumCulled = false;
   const wind = new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.018,1),
     new THREE.MeshBasicMaterial({transparent:true,opacity:.6,depthWrite:false}),86);
@@ -168,6 +173,7 @@ function makeEffects(scene) {
   function update(dt,run) {
     let count = 0;
     particles.forEach((p,i)=>{
+      if (p.life <= 0) return;
       p.life = Math.max(0,p.life-dt);
       if(p.life>0) count++;
       dummy.position.copy(p.pos.addScaledVector(p.v,dt));
@@ -176,7 +182,7 @@ function makeEffects(scene) {
       sparks.setMatrixAt(i,dummy.matrix);
     });
     sparks.visible = count>0;
-    sparks.instanceMatrix.needsUpdate = true;
+    if (sparks.visible) sparks.instanceMatrix.needsUpdate = true;
     wind.material.opacity = run.boost>0 ? .85 : .36;
     wind.count = run.boost>0 ? 86 : 32;
     for (let i=0;i<wind.count;i++) {
@@ -191,19 +197,20 @@ function makeEffects(scene) {
   return {update,burst,wind,sparks};
 }
 
-export function createOcean(playSound) {
+export function createOcean(playSound, compact = false) {
   const run = createOceanRun();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(65,1,.1,800);
-  const world = createOceanWorld(scene);
+  const world = createOceanWorld(scene, compact);
   const finish = createFinish(scene);
   const mitchie = createMitchie(.48);
   const bird = mitchie.root;
   scene.add(bird);
   const aura = makeAura();
   scene.add(aura.shell);
-  const ring = makeRing();
-  const templates = {ring, fork:makeRing(true), fish:makeFish(), star:makeStar()};
+  const templates = {
+    ring:makeRing(false,compact), fork:makeRing(true,compact), fish:makeFish(compact), star:makeStar()
+  };
   const models = run.items.map(item => {
     const model = templates[item.kind].clone();
     scene.add(model);
@@ -247,6 +254,13 @@ export function createOcean(playSound) {
       {opacity:0,transform:"translate(-50%,-42px) scale(.95)"}
     ],{duration:640,easing:"ease-out"});
   }
+  const numbers = new Intl.NumberFormat("en-US");
+  const lastNumber = new Map();
+  function setNumber(element, value, suffix = "") {
+    if (lastNumber.get(element) === value) return;
+    lastNumber.set(element, value);
+    element.textContent = numbers.format(value) + suffix;
+  }
   function updateHud() {
     const progress = run.distance/GOAL_DISTANCE;
     const zone = Math.min(ZONE_NAMES.length-1, Math.floor(progress*ZONE_NAMES.length));
@@ -256,11 +270,11 @@ export function createOcean(playSound) {
     }
     hud.progress.style.transform = "scaleX("+progress+")";
     const metres = Math.ceil(GOAL_DISTANCE - run.distance);
-    hud.distance.textContent = metres.toLocaleString("en-US") + "m";
+    setNumber(hud.distance, metres, "m");
     hud.distance.classList.toggle("urgent", metres <= 400);
-    hud.score.textContent = run.score.toLocaleString("en-US");
-    hud.combo.textContent = run.combo;
-    hud.speed.textContent = countdown > 0 ? "0" : Math.round(run.speed*3.6);
+    setNumber(hud.score, run.score);
+    setNumber(hud.combo, run.combo);
+    setNumber(hud.speed, countdown > 0 ? 0 : Math.round(run.speed*3.6));
     hud.meter.style.transform = "scaleX(" + run.remaining/COMBO_TIME + ")";
     hud.boost.hidden = run.boost<=0;
     hud.fuel.style.transform = "scaleX(" + run.boost/BOOST_TIME + ")";
