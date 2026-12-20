@@ -7,7 +7,8 @@ export function createOceanResolution(compact) {
 
   function resize(width, height, dpr) {
     standard = Math.min(dpr, 2);
-    ocean = Math.min(dpr, 1.25, Math.sqrt(500000 / (width * height)));
+    // Leave GPU headroom for the first pickups, before adaptive sizing kicks in.
+    ocean = Math.min(dpr, 1, Math.sqrt(300000 / (width * height)));
     seconds = frames = 0;
   }
 
@@ -18,11 +19,11 @@ export function createOceanResolution(compact) {
     }
     // Ignore isolated stalls and background-tab gaps. Only step down after a
     // sustained dip below 35 fps; never oscillate or resize every frame.
-    if (scale > .64 && frame > 0 && frame < .5) {
+    if (scale > .7 && frame > 0 && frame < .5) {
       seconds += frame;
       frames++;
       if (seconds >= 2) {
-        if (frames / seconds < 35) scale = scale === 1 ? .8 : .64;
+        if (frames / seconds < 35) scale = scale === 1 ? .85 : .7;
         seconds = frames = 0;
       }
     }

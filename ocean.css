@@ -1,3 +1,7 @@
+body[data-rush="true"][data-device-mode="touch"][data-screen="running"] .grain {
+  display: none;
+}
+
 #oceanLoading::backdrop {
   background: radial-gradient(ellipse at 50% 100%, #077d9e, #063566 64%, #051c40);
 }

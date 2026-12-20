@@ -332,7 +332,7 @@ export function createOcean(playSound, compact = false) {
     hud.finish.hidden = true;
     milestone?.cancel();
     countdown = 3;
-    showCount(countdown);
+    hud.countdown.hidden = true;
     bank = 0;
     popup?.cancel();
     mitchie.reset();
@@ -426,6 +426,6 @@ export function createOcean(playSound, compact = false) {
     }
     return false;
   }
-  return {prepare,reset,advance,render,get run() { return run; }, get countingDown() { return countdown > 0; },
+  return {prepare,reset,startCountdown:()=>showCount(countdown),advance,render,get run() { return run; }, get countingDown() { return countdown > 0; },
     get finished() { return run?.distance >= GOAL_DISTANCE; }};
 }

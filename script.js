@@ -1,8 +1,9 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.3";
-import { createOceanResolution } from "./ocean-resolution.js?v=2.1.2";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.4";
+import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
+import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
 import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.3";
 import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.3";
 import { createSpaceDebris } from "./space-debris.js";
@@ -414,6 +415,7 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   const bgm = createAudioElement();
   const loopBgm = createClassicBgm();
+  const oceanSfx = createOceanSfx();
   const clearBgm = createAudioElement(assetUrl("./assets/game-clear-8bit.mp3"));
   const failedBgm = createAudioElement(assetUrl("./assets/game-failed-8bit.mp3"));
   const sfxTracks = {
@@ -923,6 +925,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function stopBgmTracks(reset = false) {
+    oceanSfx.stop();
     loopBgm.stop();
     [bgm, clearBgm, failedBgm].forEach((track) => {
       track.pause();
@@ -3366,12 +3369,16 @@ import { createClassicScenery } from "./classic-scenery.js";
       return false;
     }
 
+    const rate = type === "clear" ? 2 ** (Math.min(9, Math.floor(combo/5))/12) : 1;
+    if (state.modeKey === "ocean" && state.running && oceanSfx.play(audioContext,type,rate)) {
+      return true;
+    }
     try {
       track.pause();
       track.currentTime = 0;
       if (type === "clear") {
         track.preservesPitch = false;
-        track.playbackRate = 2 ** (Math.min(9, Math.floor(combo/5))/12);
+        track.playbackRate = rate;
       }
       const playPromise = track.play();
       if (playPromise && typeof playPromise.catch === "function") {
@@ -4116,10 +4123,16 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
     const frame = Math.max(0, (now - state.lastFrame) / 1000);
+    const oceanView = showingOcean();
+    // On 120/144 Hz phones skip redundant frames, retaining the full elapsed
+    // time for physics. Never skip a normal 60 Hz frame.
+    if (oceanView && state.deviceMode.key === "touch" && frame < .010) {
+      requestAnimationFrame(tick);
+      return;
+    }
     const delta = Math.min(0.05, frame);
     state.lastFrame = now;
     state.time += delta;
-    const oceanView = showingOcean();
     const ratio = oceanResolution.ratio(oceanView, frame);
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (oceanView) {
@@ -4129,7 +4142,7 @@ import { createClassicScenery } from "./classic-scenery.js";
         const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4);
         state.score = ocean.run.score;
         state.runElapsed = ocean.run.elapsed;
-        rushTime.textContent = formatElapsedTime(state.runElapsed, true);
+        if (state.runElapsed > 0) rushTime.textContent = formatElapsedTime(state.runElapsed, true);
         if (ocean.finished) pauseButton.hidden = true;
         if (finished) finishRun(true);
       }
@@ -4318,7 +4331,8 @@ import { createClassicScenery } from "./classic-scenery.js";
       : percent < 60 ? "10,000mのコースを生成中"
       : percent < 78 ? "キャラクターとエフェクトを準備中"
       : percent <= 90 ? "5つのエリアを描画中"
-      : percent < 100 ? "BGMを準備中" : "準備完了";
+      : percent < 96 ? "サウンドを準備中"
+      : percent < 100 ? "スタート地点を描画中" : "準備完了";
     if (loadingStep.textContent !== step) loadingStep.textContent = step;
     return new Promise(resolve => requestAnimationFrame(resolve));
   }
@@ -4329,7 +4343,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     let timer;
     try {
       return await Promise.race([
-        prepareBgm(audioContext,SOUNDTRACKS.ocean,request.signal),
+        Promise.all([
+          prepareBgm(audioContext,SOUNDTRACKS.ocean,request.signal).catch(() => null),
+          oceanSfx.prepare(audioContext,sfxTracks,request.signal)
+        ]).then(([bgm]) => bgm),
         new Promise(resolve => {
           timer = setTimeout(() => {
             request.abort();
@@ -4374,10 +4391,6 @@ import { createClassicScenery } from "./classic-scenery.js";
         await ocean.prepare(renderer,loadingProgress);
         if (state.soundEnabled) await loadingProgress(95);
         prepared = await audio;
-        await loadingProgress(100);
-        // Paint the last progress update before starting the game clock.
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        oceanLoading.close();
       }
       const mode = MODES[modeKey];
       state.modeKey = modeKey;
@@ -4418,7 +4431,21 @@ import { createClassicScenery } from "./classic-scenery.js";
         ocean.reset();
       }
       syncUi();
-      if (modeKey !== "ocean") {
+      if (rush) {
+        // Paint the HUD and real course behind the modal. tick() stays paused
+        // until the first full-size frames have reached the compositor.
+        if (state.deviceMode.key === "touch") {
+          for (let i = 0; i < 4; i++) {
+            await loadingProgress(96+i);
+            ocean.render(renderer,camera.aspect,0,false,state.time);
+          }
+        }
+        await loadingProgress(100);
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        oceanLoading.close();
+        state.lastFrame = performance.now();
+        ocean.startCountdown();
+      } else {
         applyTheme(mode.theme);
         resetPlayerPose();
         layoutGates(mode);
