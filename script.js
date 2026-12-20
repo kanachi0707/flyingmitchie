@@ -1,15 +1,20 @@
 import * as THREE from "./vendor/three.module.js";
+import { loadBests, STORAGE_KEY } from "./best-scores.js";
+import { createMitchie } from "./mitchie.js?v=2.0.10";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.0";
+import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.0";
+import { createClassicBgm } from "./classic-bgm.js?v=2.0.5";
+import { createSpaceDebris } from "./space-debris.js";
+import { createClassicScenery } from "./classic-scenery.js";
 
 (function () {
   try {
     window.__penguinReady = true;
     window.__bundleReadyStage = "boot";
 
-  const STORAGE_KEY = "flying-micchi-bests-v1";
-  const SETTINGS_KEY = "flying-micchi-settings-v1";
+  const SETTINGS_KEY = "flying-micchi-settings-v2";
   const SETTINGS_VERSION = 2;
-  const ASSET_VERSION = "20260428a";
-  let assetReloadToken = "boot";
+  const ASSET_VERSION = "2.0";
   const PLAYER_Z = 8.4;
   const TRACK_HALF_WIDTH = 6;
   const TRACK_TOP = 4.2;
@@ -36,7 +41,7 @@ import * as THREE from "./vendor/three.module.js";
   };
 
   function assetUrl(path) {
-    return `${path}?v=${ASSET_VERSION}&r=${assetReloadToken}`;
+    return `${path}?v=${ASSET_VERSION}`;
   }
 
   const THEMES = {
@@ -181,40 +186,26 @@ import * as THREE from "./vendor/three.module.js";
       metaColor: "#163824"
     }
   };
-
   const SOUNDTRACKS = {
-    sky: { key: "sky", label: "\u7a7a", src: "./assets/rebirth-8bit-remix.mp3" },
-    sea: { key: "sea", label: "\u6d77", src: "./assets/rebirth-8bit-remix.mp3" },
-    space: { key: "space", label: "\u5b87\u5b99", src: "./assets/rebirth-8bit-remix.mp3" }
+    sky: { key: "sky", src: assetUrl("./assets/rebirth-8bit-remix.mp3") },
+    sea: { key: "sea", src: assetUrl("./assets/ramune-8bit.mp3") },
+    space: { key: "space", src: assetUrl("./assets/shooting-star-8bit.mp3") },
+    city: { key: "city", src: assetUrl("./assets/take-the-stage-8bit.mp3") },
+    ocean: { key: "ocean", src: assetUrl("./assets/nanairo-celebration-8bit.mp3") }
   };
   const DEFAULT_CITY_TRACK_KEY = "city";
-  SOUNDTRACKS.sky.src = assetUrl("./assets/rebirth-8bit-remix.mp3");
-  SOUNDTRACKS.sea.src = assetUrl("./assets/ramune-8bit.mp3");
-  SOUNDTRACKS.space.src = assetUrl("./assets/shooting-star-8bit.mp3");
-  SOUNDTRACKS.city = { key: "city", label: "\u8857", src: assetUrl("./assets/take-the-stage-8bit.mp3") };
   const MUSIC_TRACK_META = {
-    sky: { order: "01", title: "\u7a7a BGM", subtitle: "Rebirth (8bit Remix)" },
-    sea: { order: "02", title: "\u6d77 BGM", subtitle: "\u30e9\u30e0\u30cd (8bit Remix)" },
-    space: { order: "03", title: "\u5b87\u5b99 BGM", subtitle: "Shooting Star (8bit Remix)", locked: true, status: "COMING SOON" },
-    city: { order: "04", title: "\u8857 BGM", subtitle: "Take the stage (8bit Remix)", locked: true, status: "COMING SOON" },
-    clear: { order: "05", title: "\u30af\u30ea\u30a2 BGM", subtitle: "Game Cleared" },
-    failed: { order: "06", title: "鬯ｯ・ｯ繝ｻ・ｮ郢晢ｽｻ繝ｻ・ｯ鬮ｫ・ｶ霓｣蛛・ｽｽ・･郢晢ｽｻ繝ｻ・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｻ鬩幢ｽ｢繝ｻ・ｧ髫ｰ繝ｻ竏槭・・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｱ鬯ｯ・ｯ繝ｻ・ｮ郢晢ｽｻ繝ｻ・ｫ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｰ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｨ鬯ｯ・ｩ陝ｷ・｢繝ｻ・ｽ繝ｻ・｢鬮ｫ・ｴ髮懶ｽ｣繝ｻ・ｽ繝ｻ・｢驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｻBGM", subtitle: "Game Failed" }
+    sky: { order: "01", title: "空 BGM", subtitle: "Rebirth (8bit Remix)" },
+    sea: { order: "02", title: "海 BGM", subtitle: "ラムネ (8bit Remix)" },
+    space: { order: "03", title: "宇宙 BGM", subtitle: "Shooting Star (8bit Remix)" },
+    city: { order: "04", title: "街 BGM", subtitle: "Take the stage (8bit Remix)" },
+    clear: { order: "05", title: "クリア BGM", subtitle: "Game Cleared" },
+    failed: { order: "06", title: "ゲームオーバー BGM", subtitle: "Game Failed" },
+    ocean: { order: "07", title: "OCEAN RUSH", subtitle: "七色セレブレーション (8bit)" }
   };
 
-  MUSIC_TRACK_META.sky.title = "\u7a7a BGM";
-  MUSIC_TRACK_META.sea.title = "\u6d77 BGM";
-  MUSIC_TRACK_META.sea.subtitle = "\u30e9\u30e0\u30cd (8bit Remix)";
-  MUSIC_TRACK_META.space.title = "\u5b87\u5b99 BGM";
-  MUSIC_TRACK_META.space.subtitle = "Shooting Star (8bit Remix)";
-  MUSIC_TRACK_META.city.title = "\u8857 BGM";
-  delete MUSIC_TRACK_META.space.locked;
-  delete MUSIC_TRACK_META.space.status;
-  delete MUSIC_TRACK_META.city.locked;
-  delete MUSIC_TRACK_META.city.status;
-  MUSIC_TRACK_META.clear.title = "\u30af\u30ea\u30a2 BGM";
-  MUSIC_TRACK_META.failed.title = "\u30b2\u30fc\u30e0\u30aa\u30fc\u30d0\u30fc BGM";
-
   const MODES = {
+    ocean: { key: "ocean", theme: "sea", speedStart: 32 },
     sky: {
       key: "sky",
       label: "鬯ｯ・ｯ繝ｻ・ｯ郢晢ｽｻ繝ｻ・ｩ鬮ｯ蜈ｷ・ｽ・ｹ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｨ鬯ｩ蟷｢・ｽ・｢髫ｴ雜｣・ｽ・｢郢晢ｽｻ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｻ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｺ",
@@ -324,6 +315,21 @@ import * as THREE from "./vendor/three.module.js";
   const soundButton = document.querySelector("#soundButton");
   const resultTopHomeButton = document.querySelector("#resultTopHomeButton");
   const gameModeButton = document.querySelector("#gameModeButton");
+  const oceanButton = document.querySelector("#oceanButton");
+  const oceanHud = document.querySelector("#oceanHud");
+  const rushTime = document.querySelector("#rushTime");
+  const pauseButton = document.querySelector("#pauseButton");
+  const pauseDialog = document.querySelector("#pauseDialog");
+  const pauseMenu = document.querySelector("#pauseMenu");
+  const pauseConfirm = document.querySelector("#pauseConfirm");
+  const pauseTitle = document.querySelector("#pauseTitle");
+  const resumeButton = document.querySelector("#resumeButton");
+  const restartButton = document.querySelector("#restartButton");
+  const quitButton = document.querySelector("#quitButton");
+  const cancelPauseAction = document.querySelector("#cancelPauseAction");
+  const confirmPauseAction = document.querySelector("#confirmPauseAction");
+  document.querySelector("#oceanGoal").textContent = goalLabel;
+  const resultMissLabel = document.querySelector("#resultMissLabel");
   const musicModeButton = document.querySelector("#musicModeButton");
   const howToPlayButton = document.querySelector("#howToPlayButton");
   const howToPlayModal = document.querySelector("#howToPlayModal");
@@ -343,50 +349,29 @@ import * as THREE from "./vendor/three.module.js";
   const cityTrackButtons = [...document.querySelectorAll("[data-city-track]")];
   const musicTrackGrid = document.querySelector(".music-track-grid");
   window.__bundleReadyStage = "dom";
-  if (musicTrackGrid && !musicTrackGrid.querySelector('[data-preview-track="city"]')) {
-    const cityButton = document.createElement("button");
-    cityButton.className = "music-track-button is-locked";
-    cityButton.type = "button";
-    cityButton.dataset.previewTrack = "city";
-    cityButton.innerHTML = `
-      <span class="music-track-order">04</span>
+  const musicTrackButtons = Object.entries(MUSIC_TRACK_META).map(([key, meta]) => {
+    const button = document.createElement("button");
+    button.className = "music-track-button";
+    button.type = "button";
+    button.dataset.previewTrack = key;
+    button.innerHTML = `
+      <span class="music-track-order">${meta.order}</span>
       <span class="music-track-meta">
-        <strong>\u8857 BGM</strong>
-        <em>Take the stage (8bit Remix)</em>
-      </span>
-      <span class="music-track-status">COMING SOON</span>
-    `;
-    const clearButton = musicTrackGrid.querySelector('[data-preview-track="clear"]');
-    if (clearButton) {
-      musicTrackGrid.insertBefore(cityButton, clearButton);
-    } else {
-      musicTrackGrid.append(cityButton);
-    }
-  }
-  if (musicTrackGrid && !musicTrackGrid.querySelector('[data-preview-track="failed"]')) {
-    const failedButton = document.createElement("button");
-    failedButton.className = "music-track-button";
-    failedButton.type = "button";
-    failedButton.dataset.previewTrack = "failed";
-    failedButton.innerHTML = `
-      <span class="music-track-order">06</span>
-      <span class="music-track-meta">
-        <strong>鬯ｯ・ｯ繝ｻ・ｮ郢晢ｽｻ繝ｻ・ｯ鬮ｫ・ｶ霓｣蛛・ｽｽ・･郢晢ｽｻ繝ｻ・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｻ鬩幢ｽ｢繝ｻ・ｧ髫ｰ繝ｻ竏槭・・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｱ鬯ｯ・ｯ繝ｻ・ｮ郢晢ｽｻ繝ｻ・ｫ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｰ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｨ鬯ｯ・ｩ陝ｷ・｢繝ｻ・ｽ繝ｻ・｢鬮ｫ・ｴ髮懶ｽ｣繝ｻ・ｽ繝ｻ・｢驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｻBGM</strong>
-        <em>Game Failed</em>
+        <strong>${meta.title}</strong>
+        <em>${meta.subtitle}</em>
       </span>
     `;
-    musicTrackGrid.append(failedButton);
-  }
-  const bootFailedTrackTitle = musicTrackGrid?.querySelector('[data-preview-track="failed"] .music-track-meta strong');
-  if (bootFailedTrackTitle) {
-    bootFailedTrackTitle.textContent = "\u30b2\u30fc\u30e0\u30aa\u30fc\u30d0\u30fc BGM";
-  }
-  const musicTrackButtons = [...document.querySelectorAll("[data-preview-track]")];
+    musicTrackGrid.append(button);
+    return button;
+  });
   const resultBadge = document.querySelector("#resultBadge");
   const resultTitle = document.querySelector("#resultTitle");
   const resultLead = document.querySelector("#resultLead");
   const resultScore = document.querySelector("#resultScore");
   const resultBest = document.querySelector("#resultBest");
+  const resultBestLabel = document.querySelector("#resultBestLabel");
+  const resultBestCombo = document.querySelector("#resultBestCombo");
+  const resultBestTime = document.querySelector("#resultBestTime");
   const resultTime = document.querySelector("#resultTime");
   const resultMiss = document.querySelector("#resultMiss");
   const messageBar = document.querySelector("#messageBar");
@@ -422,6 +407,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   const bgm = createAudioElement();
+  const loopBgm = createClassicBgm();
   const clearBgm = createAudioElement(assetUrl("./assets/game-clear-8bit.mp3"));
   const failedBgm = createAudioElement(assetUrl("./assets/game-failed-8bit.mp3"));
   const sfxTracks = {
@@ -434,17 +420,15 @@ import * as THREE from "./vendor/three.module.js";
   let sfxUnlocked = false;
 
   let renderer;
+  let ocean;
   let scene;
   let camera;
   let ambientLight;
   let hemiLight;
-  let pointLight;
   let sceneGroup;
   let runway;
   let player;
-  let penguinSprite;
-  let penguinAura;
-  let playerShadow;
+  let mitchie;
   let trailMesh;
   let trailMaterial;
   let windGroup;
@@ -461,7 +445,6 @@ import * as THREE from "./vendor/three.module.js";
   let ensureScenePromise = null;
   let startModePromise = null;
   let gameModeLoadPromise = null;
-  let penguinTexturePromise;
   let cloudTexturesPromise;
   let mountainTexturesPromise;
   let seaDecorationTexturesPromise;
@@ -473,8 +456,6 @@ import * as THREE from "./vendor/three.module.js";
   const gateTrimTextures = new Map();
   const gateRingColorTextures = new Map();
   let audioContext;
-  let animationFrameId = 0;
-  let activeSceneRunId = 0;
 
   const settings = loadSettings();
   window.__bundleReadyStage = "state";
@@ -483,6 +464,7 @@ import * as THREE from "./vendor/three.module.js";
     deviceMode: detectDeviceMode(),
     screen: "intro",
     running: false,
+    paused: false,
     modeKey: "sky",
     previewModeKey: "sky",
     score: 0,
@@ -539,106 +521,6 @@ import * as THREE from "./vendor/three.module.js";
   sfxTracks.clear.volume = 0.56;
   sfxTracks.hit.volume = 0.62;
   sfxTracks.bonus.volume = 0.66;
-  function refreshRuntimeAssetSources() {
-    SOUNDTRACKS.sky.src = assetUrl("./assets/rebirth-8bit-remix.mp3");
-    SOUNDTRACKS.sea.src = assetUrl("./assets/ramune-8bit.mp3");
-    SOUNDTRACKS.space.src = assetUrl("./assets/shooting-star-8bit.mp3");
-    SOUNDTRACKS.city.src = assetUrl("./assets/take-the-stage-8bit.mp3");
-    clearBgm.src = assetUrl("./assets/game-clear-8bit.mp3");
-    failedBgm.src = assetUrl("./assets/game-failed-8bit.mp3");
-    sfxTracks.clear.src = assetUrl("./assets/sfx-ring.mp3");
-    sfxTracks.hit.src = assetUrl("./assets/sfx-hit.mp3");
-    sfxTracks.bonus.src = assetUrl("./assets/sfx-bonus.mp3");
-    activeBgmTrackKey = "";
-  }
-
-  function resetAssetPromises() {
-    penguinTexturePromise = undefined;
-    cloudTexturesPromise = undefined;
-    mountainTexturesPromise = undefined;
-    seaDecorationTexturesPromise = undefined;
-    spaceDecorationTexturesPromise = undefined;
-    cityDecorationTexturesPromise = undefined;
-  }
-
-  function disposeSceneNode(node) {
-    if (!node) {
-      return;
-    }
-    if (node.geometry?.dispose) {
-      node.geometry.dispose();
-    }
-    if (Array.isArray(node.material)) {
-      node.material.forEach((material) => material?.dispose?.());
-    } else if (node.material?.dispose) {
-      node.material.dispose();
-    }
-  }
-
-  function teardownScene() {
-    if (animationFrameId) {
-      window.cancelAnimationFrame(animationFrameId);
-      animationFrameId = 0;
-    }
-    activeSceneRunId += 1;
-
-    stopBgmTracks(false);
-
-    if (scene) {
-      scene.traverse((node) => {
-        disposeSceneNode(node);
-      });
-    }
-    renderer?.dispose?.();
-    if (renderer?.domElement?.parentNode) {
-      renderer.domElement.parentNode.removeChild(renderer.domElement);
-    }
-
-    gates.length = 0;
-    burstPool.length = 0;
-    lineMaterials.length = 0;
-    railMaterials.length = 0;
-    Object.keys(stageGroups).forEach((key) => {
-      delete stageGroups[key];
-    });
-
-    renderer = null;
-    scene = null;
-    camera = null;
-    ambientLight = null;
-    hemiLight = null;
-    pointLight = null;
-    sceneGroup = null;
-    runway = null;
-    player = null;
-    penguinSprite = null;
-    penguinAura = null;
-    playerShadow = null;
-    trailMesh = null;
-    trailMaterial = null;
-    windGroup = null;
-    tunnelLines = null;
-    starField = null;
-    gateMaterial = null;
-    gateTrimMaterial = null;
-    gateRingMaterial = null;
-    gateAccentMaterial = null;
-    bonusSlotMaterial = null;
-    bonusStarMaterial = null;
-    burstMaterial = null;
-
-    initialized = false;
-    ensureScenePromise = null;
-  }
-
-  function prepareAssetReloadForGameStart() {
-    assetReloadToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    resetAssetPromises();
-    refreshRuntimeAssetSources();
-    teardownScene();
-  }
-
-  refreshRuntimeAssetSources();
   window.__bundleReadyStage = "audio";
 
   if (scoreValue) {
@@ -647,12 +529,13 @@ import * as THREE from "./vendor/three.module.js";
   syncUi();
   window.__bundleReadyStage = "ui";
 
-  function formatElapsedTime(seconds) {
-    const wholeSeconds = Math.max(0, Math.floor(seconds));
+  function formatElapsedTime(seconds, precise = false) {
+    const ms = Math.max(0, Math.round(seconds * 1000));
+    const wholeSeconds = precise ? Math.floor(ms / 1000) : Math.max(0, Math.floor(seconds));
     const hours = String(Math.floor(wholeSeconds / 3600)).padStart(2, "0");
     const minutes = String(Math.floor((wholeSeconds % 3600) / 60)).padStart(2, "0");
     const secs = String(wholeSeconds % 60).padStart(2, "0");
-    return `${hours}:${minutes}:${secs}`;
+    return `${hours}:${minutes}:${secs}` + (precise ? "." + String(ms % 1000).padStart(3, "0") : "");
   }
 
   function detectDeviceMode() {
@@ -815,22 +698,6 @@ import * as THREE from "./vendor/three.module.js";
       lookYFactor: 0.1,
       lookZ: -18
     };
-  }
-
-  function loadBests() {
-    const fallback = { sky: 0, sea: 0, space: 0, city: 0 };
-
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      return {
-        sky: Number(raw.sky) || 0,
-        sea: Number(raw.sea) || 0,
-        space: Number(raw.space) || 0,
-        city: Number(raw.city) || 0
-      };
-    } catch {
-      return fallback;
-    }
   }
 
   function saveBests() {
@@ -1048,6 +915,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function stopBgmTracks(reset = false) {
+    loopBgm.stop();
     [bgm, clearBgm, failedBgm].forEach((track) => {
       track.pause();
       if (reset) {
@@ -1143,6 +1011,23 @@ import * as THREE from "./vendor/three.module.js";
     failedBgm.loop = shouldLoop;
   }
 
+  function syncOceanRepeat() {
+    if (state.musicTrackKey !== "ocean" || !state.musicPreviewPlaying || !state.soundEnabled) return;
+    if (state.musicRepeatOne) {
+      unlockGameAudio();
+      // The regular player keeps playing until the crossfaded buffer is ready.
+      void loopBgm.play(audioContext, SOUNDTRACKS.ocean, bgm.volume, () => {}, bgm);
+    } else {
+      const position = loopBgm.position();
+      loopBgm.stop();
+      if (position === null) return;
+      bgm.currentTime = position;
+      void bgm.play().catch(() => {
+        if (state.screen === "music" && state.musicTrackKey === "ocean") stopMusicPreview();
+      });
+    }
+  }
+
   function updateLifeHud(lostIndex = null) {
     if (lifeHud) {
       lifeHud.hidden = state.screen !== "running";
@@ -1194,6 +1079,13 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function syncUi() {
+    const rush = state.modeKey === "ocean" && (state.running || state.screen === "result");
+    oceanHud.hidden = !(rush && state.running);
+    pauseButton.hidden = !state.running || (rush && ocean.finished);
+    if (rush) rushTime.textContent = formatElapsedTime(state.runElapsed, true);
+    document.body.dataset.rush = String(rush);
+    selectButton.hidden = rush;
+    resultMissLabel.textContent = rush ? "Max Combo" : "Miss";
     document.body.dataset.screen = state.screen;
     document.body.dataset.deviceMode = state.deviceMode.key;
     updateTouchOrientationState();
@@ -1327,15 +1219,20 @@ import * as THREE from "./vendor/three.module.js";
     resultTitle.textContent = state.resultTitle;
     resultLead.textContent = state.resultLead;
     if (resultBadge) {
-      resultBadge.textContent = state.resultOutcome === "clear" ? "STAGE CLEAR" : "GAME OVER";
+      resultBadge.textContent = rush ? goalLabel + " FINISH" : state.resultOutcome === "clear" ? "STAGE CLEAR" : "GAME OVER";
     }
-    resultScore.textContent = String(state.score);
-    resultBest.textContent = String(state.bests[state.modeKey] || 0);
+    resultScore.textContent = rush ? state.score.toLocaleString("en-US") : String(state.score);
+    resultBestLabel.textContent = rush ? "Best Score" : "Best";
+    resultBest.textContent = (state.bests[state.modeKey] || 0).toLocaleString("en-US");
+    if (rush) {
+      resultBestCombo.textContent = String(state.bests.oceanCombo);
+      resultBestTime.textContent = formatElapsedTime(state.bests.oceanTime, true);
+    }
     if (resultTime) {
-      resultTime.textContent = formatElapsedTime(state.runElapsed);
+      resultTime.textContent = formatElapsedTime(state.runElapsed, rush);
     }
     if (resultMiss) {
-      resultMiss.textContent = String(state.missCount);
+      resultMiss.textContent = String(rush ? ocean.run.maxCombo : state.missCount);
     }
     refreshBestLabels();
     setSoundButtonState();
@@ -1585,29 +1482,6 @@ import * as THREE from "./vendor/three.module.js";
     return group;
   }
 
-  function processPenguinTexture(image) {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0);
-    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
-    const data = imageData.data;
-
-    for (let index = 0; index < data.length; index += 4) {
-      const brightness = (data[index] + data[index + 1] + data[index + 2]) / 3;
-      if (brightness > 243) {
-        data[index + 3] = 0;
-      }
-    }
-
-    context.putImageData(imageData, 0, 0);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.minFilter = THREE.LinearFilter;
-    return texture;
-  }
-
   function createCanvasTexture(draw, width = 128, height = 128) {
     const canvas = document.createElement("canvas");
     canvas.width = width;
@@ -1621,27 +1495,6 @@ import * as THREE from "./vendor/three.module.js";
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.minFilter = THREE.LinearFilter;
     return texture;
-  }
-
-  function createFallbackPenguinTexture() {
-    return createCanvasTexture((context, width, height) => {
-      context.clearRect(0, 0, width, height);
-      context.fillStyle = "#ffffff";
-      context.beginPath();
-      context.ellipse(width * 0.5, height * 0.55, width * 0.22, height * 0.28, 0, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = "#1e2f45";
-      context.beginPath();
-      context.ellipse(width * 0.5, height * 0.58, width * 0.15, height * 0.2, 0, 0, Math.PI * 2);
-      context.fill();
-      context.fillStyle = "#ffb347";
-      context.beginPath();
-      context.moveTo(width * 0.5, height * 0.62);
-      context.lineTo(width * 0.44, height * 0.7);
-      context.lineTo(width * 0.56, height * 0.7);
-      context.closePath();
-      context.fill();
-    });
   }
 
   function createFallbackCloudTexture() {
@@ -1721,32 +1574,6 @@ import * as THREE from "./vendor/three.module.js";
       context.closePath();
       context.fill();
     });
-  }
-
-  function loadPenguinTexture() {
-    penguinTexturePromise ??= new Promise((resolve) => {
-      const image = new Image();
-      let settled = false;
-      const finish = (texture) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        window.clearTimeout(timeoutId);
-        resolve(texture);
-      };
-      const timeoutId = window.setTimeout(() => {
-        console.warn("Character texture load timed out. Falling back to generated texture.");
-        finish(createFallbackPenguinTexture());
-      }, ASSET_LOAD_TIMEOUT_MS);
-      image.onload = () => finish(processPenguinTexture(image));
-      image.onerror = () => {
-        console.warn("Failed to load character image. Falling back to generated texture.");
-        finish(createFallbackPenguinTexture());
-      };
-      image.src = assetUrl("./assets/penguin.png");
-    });
-    return penguinTexturePromise;
   }
 
   function loadCloudTextures() {
@@ -1865,10 +1692,7 @@ import * as THREE from "./vendor/three.module.js";
 
   function loadSpaceDecorationTextures() {
     const textureEntries = [
-      { key: "space01", src: "./assets/space-side-01.png" },
-      { key: "space03", src: "./assets/space-side-03.png" },
-      { key: "space04", src: "./assets/space-side-04.png" },
-      { key: "space05", src: "./assets/space-side-05.png" }
+      { key: "space03", src: "./assets/space-side-03.png" }
     ];
 
     spaceDecorationTexturesPromise ??= Promise.all(textureEntries.map(({ key, src }) => new Promise((resolve) => {
@@ -1883,8 +1707,8 @@ import * as THREE from "./vendor/three.module.js";
         resolve([key, texture]);
       };
       const timeoutId = window.setTimeout(() => {
-        console.warn(`Space decoration texture timed out: ${src}. Falling back to generated texture.`);
-        finish(createFallbackSeaDecorationTexture("fish"));
+        console.warn(`Space decoration texture timed out: ${src}`);
+        finish(null);
       }, ASSET_LOAD_TIMEOUT_MS);
       loader.load(
         assetUrl(src),
@@ -1895,8 +1719,8 @@ import * as THREE from "./vendor/three.module.js";
         },
         undefined,
         () => {
-          console.warn(`Failed to load space decoration texture: ${src}. Falling back to generated texture.`);
-          finish(createFallbackSeaDecorationTexture("fish"));
+          console.warn(`Failed to load space decoration texture: ${src}`);
+          finish(null);
         }
       );
     }))).then((entries) => Object.fromEntries(entries));
@@ -1944,35 +1768,6 @@ import * as THREE from "./vendor/three.module.js";
     }))).then((entries) => Object.fromEntries(entries));
 
     return cityDecorationTexturesPromise;
-  }
-
-  function createPenguin(texture) {
-    const group = new THREE.Group();
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-    sprite.scale.set(3.55 * PENGUIN_SCALE, 4.2 * PENGUIN_SCALE, 1);
-    sprite.center.set(0.5, 0.07);
-    group.add(sprite);
-
-    const aura = new THREE.Mesh(
-      new THREE.RingGeometry(0.52 * PENGUIN_SCALE, 0.88 * PENGUIN_SCALE, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
-    );
-    aura.rotation.x = -Math.PI * 0.5;
-    aura.position.set(0, -0.55 * PENGUIN_SCALE, 0.18);
-    group.add(aura);
-
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(0.72 * PENGUIN_SCALE, 24),
-      new THREE.MeshBasicMaterial({ color: 0x10182a, transparent: true, opacity: 0.18 })
-    );
-    shadow.rotation.x = -Math.PI * 0.5;
-    shadow.position.set(0, TRACK_BOTTOM - 0.18, 0.2);
-    group.add(shadow);
-
-    penguinSprite = sprite;
-    penguinAura = aura;
-    playerShadow = shadow;
-    return group;
   }
 
   function createStarGeometry() {
@@ -2371,7 +2166,6 @@ import * as THREE from "./vendor/three.module.js";
       new THREE.TorusGeometry(1.3, 0.16, 12, 42),
       accentRingMaterial
     );
-    accentRing.rotation.y = Math.PI * 0.5;
     accent.add(accentRing);
 
     const accentDust = new THREE.Group();
@@ -2690,7 +2484,7 @@ import * as THREE from "./vendor/three.module.js";
     data.accentTheme = mode.theme;
     data.accent.scale.set(1, 1, 1);
     data.accent.position.set(data.gapX, data.gapY, 0.45);
-    data.accentRing.scale.set(data.gapHeight * 0.23, data.gapWidth * 0.19, 1);
+    data.accentRing.scale.setScalar(Math.min(data.gapHeight, data.gapWidth) * 0.205);
     data.accentRing.visible = mode.theme !== "sea" && mode.theme !== "space";
     data.accentDust.visible = data.accentRing.visible;
     const fishScale = Math.min(data.gapWidth * 0.34, data.gapHeight * 0.34);
@@ -2709,6 +2503,7 @@ import * as THREE from "./vendor/three.module.js";
   function createSkyDecorations(cloudTextures = [], mountainTextures = []) {
     const group = new THREE.Group();
     group.userData.key = "sky";
+    group.add(createClassicScenery("sky", PLAYER_Z));
     const mountainGlowTexture = createMountainGlowTexture();
 
     mountainTextures.forEach((texture, textureIndex) => {
@@ -2772,19 +2567,22 @@ import * as THREE from "./vendor/three.module.js";
           new THREE.SpriteMaterial({
             map: texture,
             transparent: true,
-            opacity: 0.5
+            opacity: 0.26,
+            depthWrite: false
           })
         );
-        const width = THREE.MathUtils.randFloat(4.4, 7.4);
+        const width = THREE.MathUtils.randFloat(10, 18);
         sprite.scale.set(width, width * THREE.MathUtils.randFloat(0.42, 0.58), 1);
         sprite.material.rotation = THREE.MathUtils.randFloatSpread(0.08);
         sprite.userData.kind = "cloud";
-        sprite.userData.speedFactor = THREE.MathUtils.randFloat(0.18, 0.3);
+        sprite.renderOrder = -7;
+        sprite.userData.speedFactor = index < 2 ? 0.26 : 0.55;
+        const side = index % 2 === 0 ? -1 : 1;
         sprite.userData.reset = (initial = false) => {
           sprite.position.set(
-            THREE.MathUtils.randFloatSpread(20),
-            THREE.MathUtils.randFloat(1.6, 7.2),
-            initial ? THREE.MathUtils.randFloat(-210, -34) : -210 - Math.random() * 34
+            side * THREE.MathUtils.randFloat(14, 25),
+            THREE.MathUtils.randFloat(3, 14),
+            initial ? -8 - (index * 2 + textureIndex) * 14 : -112
           );
         };
         sprite.userData.reset(true);
@@ -2820,22 +2618,26 @@ import * as THREE from "./vendor/three.module.js";
     return texture;
   }
 
+  const mountainView = new THREE.Vector3();
   function getSkyMountainFloorY(sprite) {
     if (!camera) {
       return TRACK_BOTTOM - 3.8;
     }
 
-    const distance = Math.max(0.1, Math.abs(camera.position.z - sprite.position.z));
-    const visibleHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * distance;
-    const viewportBottom = camera.position.y - visibleHeight * 0.5;
-    return viewportBottom + 0.18;
+    // Sprite anchors face the camera. Solve for the bottom edge in view space,
+    // including the downward pitch and any lateral camera movement.
+    const view = camera.matrixWorldInverse;
+    mountainView.set(sprite.position.x,0,sprite.userData.baseZ).applyMatrix4(view);
+    const slope = 1.015 / camera.projectionMatrix.elements[5];
+    return (slope * mountainView.z - mountainView.y) / (view.elements[5] - slope * view.elements[6]);
   }
 
   function pinSkyMountainsToViewportFloor() {
     const skyGroup = stageGroups.sky;
-    if (!skyGroup) {
+    if (!skyGroup?.visible) {
       return;
     }
+    camera.updateMatrixWorld();
 
     skyGroup.children.forEach((item) => {
       if (item.userData.kind === "mountain") {
@@ -2847,6 +2649,7 @@ import * as THREE from "./vendor/three.module.js";
   function createSeaDecorations(textures = {}) {
     const group = new THREE.Group();
     group.userData.key = "sea";
+    group.add(createClassicScenery("sea", PLAYER_Z));
 
     for (let index = 0; index < 14; index += 1) {
       const column = new THREE.Group();
@@ -2870,7 +2673,7 @@ import * as THREE from "./vendor/three.module.js";
       column.userData.speedFactor = THREE.MathUtils.randFloat(0.42, 0.7);
       column.userData.reset = (initial = false) => {
         column.position.set(
-          THREE.MathUtils.randFloatSpread(16),
+          (index % 2 ? 1 : -1) * THREE.MathUtils.randFloat(7.4, 11),
           THREE.MathUtils.randFloat(-2.2, 4.8),
           initial ? THREE.MathUtils.randFloat(-190, -30) : -190 - Math.random() * 24
         );
@@ -2993,7 +2796,8 @@ import * as THREE from "./vendor/three.module.js";
   function createSpaceDecorations(textures = {}) {
     const group = new THREE.Group();
     group.userData.key = "space";
-    const decorationKeys = ["space01", "space03", "space04", "space05"];
+    const decorationKeys = ["space03"];
+    group.add(createSpaceDebris(PLAYER_Z));
 
     decorationKeys.forEach((key, textureIndex) => {
       const texture = textures[key];
@@ -3060,6 +2864,7 @@ import * as THREE from "./vendor/three.module.js";
   function createCityDecorations(textures = {}) {
     const group = new THREE.Group();
     group.userData.key = "city";
+    group.add(createClassicScenery("city", PLAYER_Z));
     const decorationKeys = ["city01", "city02", "city03", "city04", "city05"];
 
     decorationKeys.forEach((key, textureIndex) => {
@@ -3261,6 +3066,7 @@ import * as THREE from "./vendor/three.module.js";
     railMaterials.forEach((material) => material.color.setHex(theme.railColor));
 
     if (starField?.material) {
+      starField.visible = theme.key === "space";
       starField.material.color.setHex(theme.key === "city" ? 0x97ff8a : 0xffffff);
       starField.material.opacity = theme.key === "sky" ? 0.52 : 0.7;
     }
@@ -3335,6 +3141,8 @@ import * as THREE from "./vendor/three.module.js";
     const cameraRig = getCameraRigConfig();
     player.position.set(0, 0.1, PLAYER_Z);
     player.rotation.set(0, 0, 0);
+    player.visible = state.running;
+    mitchie.reset();
     camera.fov = cameraRig.fov;
     camera.updateProjectionMatrix();
     camera.position.set(0, cameraRig.baseY, cameraRig.baseZ);
@@ -3409,14 +3217,6 @@ import * as THREE from "./vendor/three.module.js";
 
   function showResultScreen(modeKey, outcome = state.resultOutcome) {
     state.screen = "result";
-    resultScore.textContent = String(state.score);
-    resultBest.textContent = String(state.bests[modeKey] || 0);
-    if (resultTime) {
-      resultTime.textContent = formatElapsedTime(state.runElapsed);
-    }
-    if (resultMiss) {
-      resultMiss.textContent = String(state.missCount);
-    }
     setMessage("");
     resetPreviewScene(modeKey);
     if (outcome === "clear") {
@@ -3433,8 +3233,32 @@ import * as THREE from "./vendor/three.module.js";
     state.running = false;
     state.musicPreviewPlaying = false;
     stopBgmTracks(false);
+    if (mode.key === "ocean") {
+      const run = ocean.run;
+      const records = [
+        [resultBest, state.score > state.bests.ocean],
+        [resultBestCombo, run.maxCombo > state.bests.oceanCombo],
+        [resultBestTime, !state.bests.oceanTime || Math.round(state.runElapsed*1000) < Math.round(state.bests.oceanTime*1000)]
+      ];
+      for (const [field, improved] of records) {
+        field.parentElement.classList.toggle("new-record", improved);
+      }
+      document.querySelector("#rushRank").textContent = "RANK " + rankForRun(run);
+      state.bests.oceanCombo = Math.max(state.bests.oceanCombo, ocean.run.maxCombo);
+      state.bests.oceanTime = Math.min(state.bests.oceanTime || Infinity, state.runElapsed);
+    }
     state.bests[mode.key] = Math.max(state.bests[mode.key], state.score);
     saveBests();
+
+    if (mode.key === "ocean") {
+      state.resultOutcome = "clear";
+      state.resultTitle = "Ocean Rush";
+      state.resultLead = `リング ${ocean.run.rings}/${RING_COUNT}（虹 ${ocean.run.rainbows}）・サカナ ${ocean.run.fish} 匹・星 ${ocean.run.stars} 個`;
+      state.screen = "result";
+      syncUi();
+      void syncStageBgm(true, "clear", "ocean");
+      return;
+    }
 
     if (clear) {
       state.resultOutcome = "clear";
@@ -3519,7 +3343,16 @@ import * as THREE from "./vendor/three.module.js";
     return Promise.resolve(audioContext);
   }
 
-  function playAudioSfx(type) {
+  function unlockGameAudio() {
+    if (!state.soundEnabled || !(window.AudioContext || window.webkitAudioContext)) return;
+    try {
+      void ensureAudioContext().catch(() => {});
+    } catch {
+      // The regular HTML audio player remains available on restricted browsers.
+    }
+  }
+
+  function playAudioSfx(type, combo) {
     const track = sfxTracks[type];
     if (!track || !state.soundEnabled) {
       return false;
@@ -3528,6 +3361,10 @@ import * as THREE from "./vendor/three.module.js";
     try {
       track.pause();
       track.currentTime = 0;
+      if (type === "clear") {
+        track.preservesPitch = false;
+        track.playbackRate = 2 ** (Math.min(9, Math.floor(combo/5))/12);
+      }
       const playPromise = track.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(() => {
@@ -3540,12 +3377,30 @@ import * as THREE from "./vendor/three.module.js";
     }
   }
 
-  function playSfx(type) {
+  function playComboChime(ctx, combo) {
+    const notes = combo >= 100 ? [523,659,784,1047,1319] : [523,659,784];
+    notes.forEach((frequency,i) => {
+      const start = ctx.currentTime + .06 + i*.07;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(.12,start+.01);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+.26);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start+.27);
+    });
+  }
+
+  function playSfx(type, combo = 0) {
     if (!state.soundEnabled) {
       return;
     }
 
-    if (playAudioSfx(type)) {
+    if (isMilestone(combo) && audioContext?.state === "running") playComboChime(audioContext,combo);
+    if (playAudioSfx(type,combo)) {
       return;
     }
 
@@ -3627,6 +3482,26 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   async function syncStageBgm(reset = false, trackType = "main", modeKey = state.modeKey) {
+    stopBgmTracks(false);
+    if (!state.soundEnabled) return;
+
+    if (trackType === "main") {
+      const track = SOUNDTRACKS[resolveTrackKeyForMode(modeKey)];
+      void loopBgm.play(audioContext, track, bgm.volume, () => {
+        if (state.paused) {
+          ensureMainBgmTrack(modeKey);
+          if (reset) bgm.currentTime = 0;
+          resumeHtmlBgm = true;
+          return;
+        }
+        void playHtmlStageBgm(reset, trackType, modeKey);
+      });
+      return;
+    }
+    await playHtmlStageBgm(reset, trackType, modeKey);
+  }
+
+  async function playHtmlStageBgm(reset, trackType, modeKey) {
     const activeTrack = trackType === "clear"
       ? clearBgm
       : trackType === "failed"
@@ -3644,15 +3519,6 @@ import * as THREE from "./vendor/three.module.js";
     if (reset) {
       activeTrack.currentTime = 0;
     }
-
-    if (!state.soundEnabled) {
-      stopBgmTracks(false);
-      return;
-    }
-
-    bgm.pause();
-    clearBgm.pause();
-    failedBgm.pause();
 
     try {
       await activeTrack.play();
@@ -3685,6 +3551,7 @@ import * as THREE from "./vendor/three.module.js";
 
     stopBgmTracks(true);
     syncMusicPreviewLoopState();
+    if (trackKey === "ocean") unlockGameAudio();
 
     try {
       if (trackKey === "clear") {
@@ -3694,9 +3561,11 @@ import * as THREE from "./vendor/three.module.js";
       } else {
         ensureBgmTrackByKey(trackKey);
         await bgm.play();
+        if (trackKey === "ocean" && state.musicRepeatOne) syncOceanRepeat();
       }
       setMessage("");
-    } catch {
+    } catch (error) {
+      if (error.name === "AbortError" || state.musicTrackKey !== trackKey) return;
       state.musicPreviewPlaying = false;
       syncUi();
       setMessage("BGM \u306e\u518d\u751f\u3092\u59cb\u3081\u3089\u308c\u307e\u305b\u3093\u3067\u3057\u305f\u3002\u5225\u306e\u66f2\u3092\u9078\u3076\u304b\u3001\u753b\u9762\u3092\u4e00\u5ea6\u30bf\u30c3\u30d7\u307e\u305f\u306f\u30af\u30ea\u30c3\u30af\u3057\u3066\u304b\u3089\u3082\u3046\u4e00\u5ea6\u304a\u8a66\u3057\u304f\u3060\u3055\u3044\u3002");
@@ -3742,6 +3611,7 @@ import * as THREE from "./vendor/three.module.js";
       state.musicRepeatOne = false;
     }
     syncMusicPreviewLoopState();
+    syncOceanRepeat();
     syncUi();
   }
 
@@ -3823,6 +3693,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function updateStars(delta) {
+    if (!starField.visible) return;
     const positions = starField.geometry.attributes.position;
     for (let index = 0; index < positions.count; index += 1) {
       let z = positions.getZ(index) + delta * ((state.running ? state.speed : 7) * 1.5 + index * 0.003);
@@ -3841,6 +3712,10 @@ import * as THREE from "./vendor/three.module.js";
       }
 
       group.children.forEach((item) => {
+        if (item.userData.update) {
+          item.userData.update(delta, state.running ? state.speed : 7.5);
+          return;
+        }
         if (key === "sky" && item.userData.kind === "mountain") {
           item.position.x += delta * item.userData.motionSpeed * item.userData.motionDirection;
           if (
@@ -3850,7 +3725,6 @@ import * as THREE from "./vendor/three.module.js";
             item.position.x = item.userData.motionStartX + item.userData.motionTravel * item.userData.motionDirection;
           }
           item.position.z = item.userData.baseZ;
-          item.position.y = getSkyMountainFloorY(item);
           return;
         }
 
@@ -3889,9 +3763,6 @@ import * as THREE from "./vendor/three.module.js";
             item.position.y = item.userData.baseY
               + Math.cos(state.time * (item.userData.bobSpeed * 0.84) + item.userData.phase)
                 * item.userData.bobAmount;
-          } else {
-            item.rotation.x += delta * item.userData.spin * 0.6;
-            item.rotation.y += delta * item.userData.spin * 0.9;
           }
         } else if (key === "city") {
           if (item.userData.kind === "city-image") {
@@ -3970,11 +3841,13 @@ import * as THREE from "./vendor/three.module.js";
       -TRACK_HALF_WIDTH + 0.42,
       TRACK_HALF_WIDTH - 0.42
     );
-    state.targetY = THREE.MathUtils.clamp(
-      state.targetY + vertical * delta * 7.2,
-      TRACK_BOTTOM + 0.38,
-      TRACK_TOP - 0.3
-    );
+    setTargetHeight(state.targetY + vertical * delta * 7.2);
+  }
+
+  function setTargetHeight(value) {
+    state.targetY = state.modeKey === "ocean"
+      ? THREE.MathUtils.clamp(value, -3.4, 3.4)
+      : THREE.MathUtils.clamp(value, TRACK_BOTTOM + 0.38, TRACK_TOP - 0.3);
   }
 
   function updatePlayer(delta) {
@@ -3990,29 +3863,9 @@ import * as THREE from "./vendor/three.module.js";
     state.playerVelocityX = (player.position.x - previousX) / Math.max(delta, 0.001);
     state.playerVelocityY = (player.position.y - previousY) / Math.max(delta, 0.001);
 
-    player.rotation.z = THREE.MathUtils.clamp(-state.playerVelocityX * 0.03, -0.12, 0.12);
-    penguinSprite.material.rotation = THREE.MathUtils.clamp(-state.playerVelocityX * 0.01, -0.08, 0.08);
-    penguinSprite.position.y = Math.sin(state.time * 11) * 0.06 + 0.18;
-    penguinSprite.scale.set(
-      (3.55 + Math.sin(state.time * 9) * 0.05) * PENGUIN_SCALE,
-      (4.2 + Math.cos(state.time * 9) * 0.06) * PENGUIN_SCALE,
-      1
-    );
-    penguinAura.scale.setScalar(1 + Math.sin(state.time * 6) * 0.05);
-    playerShadow.scale.setScalar(0.9 - Math.abs(Math.sin(state.time * 11)) * 0.08);
-    playerShadow.position.x = player.position.x * 0.08;
-
-    if (state.hitFlashTime > 0) {
-      state.hitFlashTime = Math.max(0, state.hitFlashTime - delta);
-      const blinkVisible = Math.floor(state.hitFlashTime * 16) % 2 === 0;
-      penguinSprite.visible = blinkVisible;
-      penguinAura.visible = blinkVisible;
-      playerShadow.visible = blinkVisible;
-    } else {
-      penguinSprite.visible = true;
-      penguinAura.visible = true;
-      playerShadow.visible = true;
-    }
+    mitchie.fly(delta, state.playerVelocityX, state.playerVelocityY, state.speed);
+    state.hitFlashTime = Math.max(0, state.hitFlashTime - delta);
+    player.visible = Math.floor(state.hitFlashTime * 16) % 2 === 0;
 
     camera.position.x = THREE.MathUtils.lerp(
       camera.position.x,
@@ -4065,7 +3918,8 @@ import * as THREE from "./vendor/three.module.js";
       data.accentFish.position.x = 0;
       data.accentDust.visible = false;
     } else {
-      data.accent.rotation.z += delta * 1.6;
+      data.accent.rotation.z = 0;
+      data.accentRing.rotation.y = Math.sin(state.time * 1.6 + data.ringNumber) * 0.24;
       data.accentFish.position.x = 0;
       data.accentSaturn.rotation.y = 0;
       data.accentDust.visible = data.accentRing.visible && data.accent.visible;
@@ -4193,17 +4047,13 @@ import * as THREE from "./vendor/three.module.js";
 
   function animateIdle(delta) {
     const cameraRig = getCameraRigConfig();
-    penguinSprite.visible = false;
-    penguinAura.visible = false;
-    playerShadow.visible = false;
+    player.visible = false;
     trailMesh.visible = false;
     if (windGroup) {
       windGroup.visible = false;
     }
     player.position.y = THREE.MathUtils.lerp(player.position.y, 0.2 + Math.sin(state.time * 1.9) * 0.12, 1 - Math.exp(-delta * 4));
     player.position.x = THREE.MathUtils.lerp(player.position.x, Math.sin(state.time * 1.3) * 0.26, 1 - Math.exp(-delta * 4));
-    penguinSprite.position.y = Math.sin(state.time * 8) * 0.08 + 0.16;
-    penguinSprite.scale.set(3.55 * PENGUIN_SCALE, 4.2 * PENGUIN_SCALE, 1);
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, player.position.x * cameraRig.idleXFactor, 1 - Math.exp(-delta * 4));
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, cameraRig.baseY + 0.1 + player.position.y * cameraRig.idleYFactor, 1 - Math.exp(-delta * 4));
     camera.position.z = cameraRig.baseZ;
@@ -4234,14 +4084,36 @@ import * as THREE from "./vendor/three.module.js";
     });
   }
 
-  function tick(now, runId = activeSceneRunId) {
-    if (runId !== activeSceneRunId || !renderer || !scene || !camera) {
+  function tick(now) {
+    if (!renderer || !scene || !camera) {
       return;
     }
 
-    const delta = Math.min(0.05, (now - state.lastFrame) / 1000 || 0.016);
+    if (state.paused) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    const frame = Math.max(0, (now - state.lastFrame) / 1000);
+    const delta = Math.min(0.05, frame);
     state.lastFrame = now;
     state.time += delta;
+    const rush = state.modeKey === "ocean" && (state.running || state.screen === "result");
+    const oceanPreview = state.screen === "music" && state.musicTrackKey === "ocean";
+    if (state.screen === "intro" || rush || oceanPreview) {
+      if (rush && state.running) {
+        const dt = Math.min(.25, frame);
+        if (!ocean.countingDown) updateKeyboard(dt);
+        const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4);
+        state.score = ocean.run.score;
+        state.runElapsed = ocean.run.elapsed;
+        rushTime.textContent = formatElapsedTime(state.runElapsed, true);
+        if (ocean.finished) pauseButton.hidden = true;
+        if (finished) finishRun(true);
+      }
+      ocean.render(renderer, camera.aspect, delta, !state.running, state.time, state.screen === "result");
+      requestAnimationFrame(tick);
+      return;
+    }
     if (state.running) {
       state.runElapsed += delta;
       if (timeValue) {
@@ -4268,8 +4140,9 @@ import * as THREE from "./vendor/three.module.js";
       updateIdleGates(delta);
     }
 
+    pinSkyMountainsToViewportFloor();
     renderer.render(scene, camera);
-    animationFrameId = requestAnimationFrame((nextNow) => tick(nextNow, runId));
+    requestAnimationFrame(tick);
   }
 
   async function ensureScene(options = {}) {
@@ -4366,15 +4239,16 @@ import * as THREE from "./vendor/three.module.js";
       sceneGroup.add(windGroup);
       scene.add(starField);
 
-      const [texture, cloudTextures, mountainTextures, seaDecorationTextures, spaceDecorationTextures, cityDecorationTextures] = await Promise.all([
-        loadPenguinTexture(),
+      const [cloudTextures, mountainTextures, seaDecorationTextures, spaceDecorationTextures, cityDecorationTextures] = await Promise.all([
         loadCloudTextures(),
         loadMountainTextures(),
         loadSeaDecorationTextures(),
         loadSpaceDecorationTextures(),
         loadCityDecorationTextures()
       ]);
-      player = createPenguin(texture);
+      mitchie = createMitchie(PENGUIN_SCALE);
+      ocean = createOcean(playSfx);
+      player = mitchie.root;
       sceneGroup.add(player);
 
       createStageGroups(cloudTextures, mountainTextures, seaDecorationTextures, spaceDecorationTextures, cityDecorationTextures);
@@ -4391,10 +4265,8 @@ import * as THREE from "./vendor/three.module.js";
       applyTheme(activeThemeKey());
 
       initialized = true;
-      const runId = activeSceneRunId + 1;
-      activeSceneRunId = runId;
       state.lastFrame = performance.now();
-      animationFrameId = requestAnimationFrame((nextNow) => tick(nextNow, runId));
+      requestAnimationFrame(tick);
       return true;
       } catch (error) {
       console.error(error);
@@ -4421,6 +4293,7 @@ import * as THREE from "./vendor/three.module.js";
     }
 
     startModePromise = (async () => {
+      unlockGameAudio();
       unlockResultBgmTracks();
       unlockSfxTracks();
       window.__lastSceneInitError = "";
@@ -4432,7 +4305,7 @@ import * as THREE from "./vendor/three.module.js";
 
       const mode = MODES[modeKey];
       state.modeKey = modeKey;
-      state.previewModeKey = modeKey;
+      state.previewModeKey = modeKey === "ocean" ? "sea" : modeKey;
       state.screen = "running";
       state.running = true;
       state.score = 0;
@@ -4449,7 +4322,7 @@ import * as THREE from "./vendor/three.module.js";
       state.nextRingNumber = GATE_COUNT + 1;
       state.speed = mode.speedStart;
       state.targetX = 0;
-      state.targetY = 0.1;
+      state.targetY = modeKey === "ocean" ? 0 : 0.1;
       state.touchActive = false;
       state.playerVelocityX = 0;
       state.playerVelocityY = 0;
@@ -4465,14 +4338,19 @@ import * as THREE from "./vendor/three.module.js";
         timeValue.textContent = "00:00:00";
       }
       setMessage("");
+      if (modeKey === "ocean") {
+        ocean.reset();
+      }
       syncUi();
-      applyTheme(mode.theme);
-      resetPlayerPose();
-      layoutGates(mode);
-      resetBursts();
+      if (modeKey !== "ocean") {
+        applyTheme(mode.theme);
+        resetPlayerPose();
+        layoutGates(mode);
+        resetBursts();
+      }
 
       await syncStageBgm(true, "main", modeKey);
-      playSfx("stage");
+      if (modeKey !== "ocean") playSfx("stage");
       setMessage("");
       return true;
     })().finally(() => {
@@ -4494,7 +4372,6 @@ import * as THREE from "./vendor/three.module.js";
     gameModeLoadPromise = (async () => {
       state.running = false;
       setMessage("Loading...");
-      prepareAssetReloadForGameStart();
       window.__lastSceneInitError = "";
 
       const ready = await ensureScene({ interactive: false });
@@ -4515,13 +4392,18 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function handlePointer(clientX, clientY) {
-    if (!state.running) {
+    if (!state.running || state.paused || (state.modeKey === "ocean" && ocean.countingDown)) {
       return;
     }
 
     const viewportPoint = getViewportPoint(clientX, clientY);
     const x = viewportPoint.x / Math.max(viewportPoint.width, 1);
     const y = viewportPoint.y / Math.max(viewportPoint.height, 1);
+    if (state.modeKey === "ocean") {
+      state.targetX = (x * 2 - 1) * 5.55;
+      state.targetY = (1 - y * 2) * 3.4;
+      return;
+    }
     pointer.x = THREE.MathUtils.lerp(-TRACK_HALF_WIDTH + 0.45, TRACK_HALF_WIDTH - 0.45, x);
     pointer.y = THREE.MathUtils.lerp(TRACK_TOP - 0.35, TRACK_BOTTOM + 0.35, y);
     state.targetX = pointer.x;
@@ -4544,6 +4426,10 @@ import * as THREE from "./vendor/three.module.js";
     if (!state.running || !state.touchActive) {
       return;
     }
+    if (state.modeKey === "ocean" && ocean.countingDown) {
+      beginTouchDrag(clientX, clientY);
+      return;
+    }
 
     const viewportPoint = getViewportPoint(clientX, clientY);
     const usableWidth = TRACK_HALF_WIDTH * 2 - 0.9;
@@ -4556,11 +4442,7 @@ import * as THREE from "./vendor/three.module.js";
       -TRACK_HALF_WIDTH + 0.42,
       TRACK_HALF_WIDTH - 0.42
     );
-    state.targetY = THREE.MathUtils.clamp(
-      state.touchStartTargetY - deltaY,
-      TRACK_BOTTOM + 0.38,
-      TRACK_TOP - 0.3
-    );
+    setTargetHeight(state.touchStartTargetY - deltaY);
   }
 
   function endTouchDrag() {
@@ -4569,6 +4451,7 @@ import * as THREE from "./vendor/three.module.js";
 
   function shouldHandleScreenTouch(target, clientX, clientY) {
     return state.running
+      && !state.paused
       && !!target
       && !target.closest("button")
       && isClientInsideViewport(clientX, clientY);
@@ -4580,6 +4463,78 @@ import * as THREE from "./vendor/three.module.js";
     }
     node.addEventListener(type, handler, options);
   }
+
+  let resumeHtmlBgm = false;
+  let pendingAction = null;
+  let pausedAnimations = [];
+
+  function showPauseMenu() {
+    const previous = pendingAction;
+    pendingAction = null;
+    pauseTitle.textContent = "一時停止中";
+    pauseMenu.hidden = false;
+    pauseConfirm.hidden = true;
+    (previous || resumeButton).focus();
+  }
+
+  function pauseRun() {
+    if (!state.running || state.paused || (state.modeKey === "ocean" && ocean.finished)) return;
+    state.paused = true;
+    keyboard.clear();
+    endTouchDrag();
+    resumeHtmlBgm = !bgm.paused;
+    bgm.pause();
+    Object.values(sfxTracks).forEach(track => track.pause());
+    audioContext?.suspend().catch(() => {});
+    pausedAnimations = oceanHud.getAnimations({subtree: true}).filter(a => a.playState === "running");
+    pausedAnimations.forEach(a => a.pause());
+    document.querySelector("#pauseMode").textContent = state.modeKey === "ocean"
+      ? "OCEAN RUSH" : "CLASSIC / " + MODE_DISPLAY_NAMES[state.modeKey];
+    showPauseMenu();
+    pauseDialog.showModal();
+  }
+
+  function closePause(resume) {
+    if (!state.paused) return;
+    state.paused = false;
+    pendingAction = null;
+    pauseDialog.close();
+    pauseButton.blur();
+    keyboard.clear();
+    state.lastFrame = performance.now();
+    if (!resume) stopBgmTracks(true);
+    audioContext?.resume().catch(() => {});
+    if (resume && resumeHtmlBgm) void bgm.play().catch(() => {});
+    pausedAnimations.forEach(a => resume ? a.play() : a.cancel());
+    pausedAnimations = [];
+  }
+
+  function confirmAction(button) {
+    pendingAction = button;
+    pauseTitle.textContent = button === restartButton ? "最初からプレイしますか？" : "タイトルに戻りますか？";
+    confirmPauseAction.textContent = button.textContent;
+    pauseMenu.hidden = true;
+    pauseConfirm.hidden = false;
+    cancelPauseAction.focus();
+  }
+
+  pauseButton.addEventListener("click", pauseRun);
+  resumeButton.addEventListener("click", () => closePause(true));
+  restartButton.addEventListener("click", () => confirmAction(restartButton));
+  quitButton.addEventListener("click", () => confirmAction(quitButton));
+  cancelPauseAction.addEventListener("click", showPauseMenu);
+  confirmPauseAction.addEventListener("click", () => {
+    const restart = pendingAction === restartButton;
+    closePause(false);
+    state.running = false;
+    if (restart) void startMode(state.modeKey);
+    else openIntro();
+  });
+  pauseDialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (pendingAction) showPauseMenu();
+    else closePause(true);
+  });
 
   function closeHowToPlay() {
     if (!howToPlayModal) {
@@ -4611,6 +4566,12 @@ import * as THREE from "./vendor/three.module.js";
     if (event.key === "Escape") {
       closeHowToPlay();
     }
+  });
+
+  bindUiEvent(oceanButton, "click", () => {
+    closeHowToPlay();
+    setMessage("Loading...");
+    void startMode("ocean");
   });
 
   bindUiEvent(gameModeButton, "click", () => {
@@ -4646,6 +4607,7 @@ import * as THREE from "./vendor/three.module.js";
     });
     button.addEventListener("click", () => {
       if (window.__startModeFallback) {
+        unlockGameAudio();
         window.__startModeFallback(button.dataset.mode);
         return;
       }
@@ -4769,7 +4731,7 @@ import * as THREE from "./vendor/three.module.js";
   });
 
   window.addEventListener("pointermove", (event) => {
-    if (!state.running) {
+    if (!state.running || state.paused || event.target.closest?.("button")) {
       return;
     }
 
@@ -4834,9 +4796,16 @@ import * as THREE from "./vendor/three.module.js";
   }, { passive: true });
 
   window.addEventListener("keydown", (event) => {
-    if (state.screen === "intro" && (event.key === "Enter" || event.key === " ")) {
+    if (state.paused) return;
+    if (state.screen === "intro" && howToPlayModal.hidden && !event.target.closest?.("button") && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
-      openSelect("sky");
+      void startMode("ocean");
+      return;
+    }
+
+    if (state.running && event.key === "Escape") {
+      event.preventDefault();
+      if (!event.repeat) pauseRun();
       return;
     }
 

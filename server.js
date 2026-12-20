@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 
 const host = process.env.HOST || "127.0.0.1";
-const initialPort = Number.parseInt(process.env.PORT || "4200", 10);
+const initialPort = Number.parseInt(process.env.PORT || "4202", 10);
 const rootDir = __dirname;
 
 const mimeTypes = {
@@ -11,6 +11,8 @@ const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".mp3": "audio/mpeg",
   ".map": "application/json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -33,7 +35,7 @@ function resolvePath(urlPath) {
   const requestedPath = cleanPath === "/" ? "/index.html" : cleanPath;
   const fullPath = path.normalize(path.join(rootDir, requestedPath));
 
-  if (!fullPath.startsWith(rootDir)) {
+  if (!fullPath.startsWith(rootDir + path.sep) || path.relative(rootDir, fullPath).split(path.sep).some(part => part.startsWith("."))) {
     return null;
   }
 
@@ -41,7 +43,13 @@ function resolvePath(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
-  const fullPath = resolvePath(req.url || "/");
+  let fullPath;
+  try {
+    fullPath = resolvePath(req.url || "/");
+  } catch {
+    send(res, 400, "Bad Request", "text/plain; charset=utf-8");
+    return;
+  }
 
   if (!fullPath) {
     send(res, 403, "Forbidden", "text/plain; charset=utf-8");
@@ -65,12 +73,12 @@ const server = http.createServer((req, res) => {
 });
 
 function listen(preferredPort) {
-  server.listen(preferredPort, host, () => {
-    const address = server.address();
-    const activePort = typeof address === "object" && address ? address.port : preferredPort;
-    console.log(`Flying Mitchie server: http://${host}:${activePort}`);
-  });
+  server.listen(preferredPort, host);
 }
+
+server.on("listening", () => {
+  console.log(`Flying Mitchie v2 server: http://${host}:${server.address().port}`);
+});
 
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {
