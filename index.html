@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>フライングみっちー v2.0</title>
+  <meta
+    name="description"
+    content="再生の道のマスコットキャラ「みっちー」非公式ゲーム。海上でリングを集めるOCEAN RUSHと、4コースのCLASSICを収録。"
+  >
+  <meta property="og:title" content="フライングみっちー v2.0 | 再生の道のマスコットキャラ「みっちー」非公式ゲーム">
+  <meta property="og:description" content="みっちーと空・海・宇宙を飛び抜けよう。街ではエンドレスのスコアアタックに挑戦！">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kanachi0707.github.io/flyingmitchie-v2/">
+  <meta property="og:image" content="https://kanachi0707.github.io/flyingmitchie-v2/image/OGP.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="フライングみっちー OGP画像">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="フライングみっちー v2.0 | 再生の道のマスコットキャラ「みっちー」非公式ゲーム">
+  <meta name="twitter:description" content="みっちーと空・海・宇宙を飛び抜けよう。街ではエンドレスのスコアアタックに挑戦！">
+  <meta name="twitter:image" content="https://kanachi0707.github.io/flyingmitchie-v2/image/OGP.png">
+  <meta name="twitter:image:alt" content="フライングみっちー OGP画像">
+  <meta name="theme-color" content="#80d5ff">
+  <meta name="apple-mobile-web-app-title" content="みっちー v2">
+  <link rel="icon" href="./image/fabicon.jpg" type="image/jpeg">
+  <link rel="apple-touch-icon" href="./image/apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest?v=2.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Space+Grotesk:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap"
+    rel="stylesheet"
+  >
+  <link rel="stylesheet" href="./style.css?v=2.0.11">
+  <link rel="stylesheet" href="./ocean.css?v=2.1.0">
+</head>
+<body data-stage="sky" data-screen="intro">
+  <div id="viewportRoot" class="viewport-root">
+    <div id="viewportFrame" class="viewport-frame">
+      <div id="sceneRoot" class="scene-root" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <section id="oceanHud" aria-label="Ocean Rush" hidden>
+        <div class="rush-top">
+          <div><span>SCORE</span><strong data-ocean="score">0</strong>
+            <span id="rushTime" aria-label="Time">00:00:00.000</span>
+          </div>
+          <div class="rush-chain"><span>COMBO</span><strong data-ocean="combo">0</strong>
+            <div class="rush-track"><i data-ocean="meter"></i></div>
+          </div>
+          <div><span>TO GO</span><strong data-ocean="distance"></strong></div>
+        </div>
+        <div class="rush-speed">
+          <div data-ocean="aura" hidden>STAR AURA<div class="rush-track"><i data-ocean="charge"></i></div></div>
+          <div data-ocean="boost" hidden>FISH BOOST<div class="rush-track"><i data-ocean="fuel"></i></div></div>
+          <strong data-ocean="speed">115</strong> km/h
+        </div>
+        <div data-ocean="countdown" role="status" hidden></div>
+        <div class="rush-route">
+          <span data-ocean="zone"></span>
+          <div class="rush-track"><i data-ocean="progress"></i></div>
+        </div>
+        <div data-ocean="milestone"></div>
+        <div data-ocean="finish" hidden>FINISH!</div>
+        <div data-ocean="gain"></div>
+        <div data-ocean="hint">虹リングは得点3倍！ 星で加速＆取得範囲アップ</div>
+      </section>
+
+      <button id="pauseButton" type="button" aria-label="一時停止" aria-haspopup="dialog" title="一時停止 (Esc)" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <rect x="5" y="3" width="5" height="18" rx="1"/><rect x="14" y="3" width="5" height="18" rx="1"/>
+        </svg>
+      </button>
+      <dialog id="pauseDialog" aria-labelledby="pauseTitle">
+        <p class="eyebrow" id="pauseMode"></p>
+        <h2 id="pauseTitle">一時停止中</h2>
+        <div id="pauseMenu">
+          <button type="button" id="resumeButton" autofocus>プレイ再開</button>
+          <button type="button" id="restartButton">最初からプレイ</button>
+          <button type="button" id="quitButton">タイトルに戻る</button>
+        </div>
+        <div id="pauseConfirm" hidden>
+          <p>今回のプレイの進行とスコアは保存されません。</p>
+          <button type="button" id="cancelPauseAction">キャンセル</button>
+          <button type="button" id="confirmPauseAction"></button>
+        </div>
+      </dialog>
+      <main class="ui-shell">
+    <header class="hud-bar" aria-label="Game HUD">
+      <div class="hud-stack">
+        <div id="scoreHud" class="score-hud" hidden>
+          <div class="hud-metrics">
+            <div class="hud-metric">
+              <span class="hud-label">Wall</span>
+              <strong id="wallValue" class="hud-value">0</strong>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-label">Miss</span>
+              <strong id="missValue" class="hud-value">0</strong>
+            </div>
+            <div class="hud-metric">
+              <span class="hud-label">Score</span>
+              <strong id="scoreValue" class="hud-value">0</strong>
+            </div>
+          </div>
+        </div>
+        <div id="lifeHud" class="life-hud" hidden aria-label="Lives">
+          <span class="hud-label">Guard</span>
+          <div class="life-icons">
+            <span class="life-token" data-life-index="0">
+              <img class="life-icon" src="./assets/life-icon.png" alt="">
+            </span>
+            <span class="life-token" data-life-index="1">
+              <img class="life-icon" src="./assets/life-icon.png" alt="">
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="utility-bar">
+        <div id="timeHud" class="time-hud" hidden>
+          <span class="hud-label">Time</span>
+          <strong id="timeValue" class="time-value">00:00:00</strong>
+        </div>
+        <button id="soundButton" class="utility-button" type="button">SOUND ON</button>
+        <button id="resultTopHomeButton" class="utility-button" type="button" hidden>タイトルに戻る</button>
+      </div>
+    </header>
+
+    <section id="introScreen" class="screen intro-screen" aria-label="Title">
+      <div class="intro-shell">
+        <img class="title-logo" src="./assets/fm-logo-wm.png" alt="フライングみっちー">
+        <p class="title-version">ver.2.0</p>
+        <div class="title-actions">
+          <button id="oceanButton" class="title-mode-button primary-button" type="button">OCEAN RUSH</button>
+          <button id="gameModeButton" class="title-mode-button secondary-button" type="button">CLASSIC</button>
+          <button id="musicModeButton" class="title-mode-button secondary-button" type="button">MUSIC MODE</button>
+        </div>
+        <div class="title-howto-launch">
+          <button id="howToPlayButton" class="secondary-button title-howto-button" type="button">HOW TO PLAY</button>
+        </div>
+        <section id="howToPlayModal" class="title-howto-modal" aria-label="How to play" hidden>
+          <button class="title-howto-backdrop" type="button" data-howto-close aria-label="Close how to play"></button>
+          <div class="title-howto-panel" role="dialog" aria-modal="true" aria-labelledby="howToPlayTitle">
+            <p id="howToPlayTitle" class="title-howto-kicker">How to play</p>
+            <div class="title-howto-grid">
+              <p><strong>OCEAN RUSH</strong><span>海上を<span id="oceanGoal"></span>飛んでゴール！ マウス・方向キー・ドラッグで上下左右に移動。</span></p>
+              <p><strong>COMBO</strong><span>リングをつなぐと加速！ 虹は得点3倍。3秒間取れないとコンボが切れます。</span></p>
+              <p><strong>FISH BOOST / STAR AURA</strong><span>サカナで4秒間加速。星で6秒間加速し、リングの取得半径も2倍に！</span></p>
+              <p><strong>CLASSIC</strong><span>空・海・宇宙・街の4コース。壁のすき間を抜けてアイテムを集めよう。</span></p>
+            </div>
+            <button id="howToPlayCloseButton" class="link-button title-howto-close" type="button">CLOSE</button>
+          </div>
+        </section>
+        <div class="title-credit" aria-label="Credits">
+          <p>©再生の道／みっちー</p>
+          <p>非公式／Created with AI</p>
+          <p>Created by @kanachi0707</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="musicScreen" class="screen music-screen" aria-label="Music mode" hidden>
+      <div class="music-shell">
+        <div class="screen-heading">
+        <p class="music-kicker">MUSIC MODE</p>
+        <h2 class="music-title">Sound Select</h2>
+        </div>
+        <div class="music-track-grid" role="group" aria-label="Music track selection"></div>
+
+        <div class="music-actions">
+          <button id="musicPrevButton" class="secondary-button" type="button">&lt;&lt;</button>
+          <button id="musicPlayButton" class="secondary-button" type="button">PLAY</button>
+          <button id="musicNextButton" class="secondary-button" type="button">&gt;&gt;</button>
+          <button id="musicShuffleButton" class="secondary-button music-option-button" type="button" aria-label="Shuffle" title="Shuffle">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 7h5l7 10h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M17 5l3 2-3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 17h5l2-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M17 15l3 2-3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <button id="musicRepeatButton" class="secondary-button music-option-button" type="button" aria-label="Repeat" title="Repeat">↻</button>
+          <button id="musicStopButton" class="secondary-button" type="button">STOP</button>
+        </div>
+        <div class="music-back-row">
+          <button id="musicBackButton" class="link-button" type="button">タイトルに戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="selectScreen" class="screen select-screen" aria-label="Stage select" hidden>
+      <div class="select-shell">
+      <div class="select-heading screen-heading">
+        <p class="music-kicker">CLASSIC</p>
+        <h2 class="music-title select-title">Stage Select</h2>
+      </div>
+      <div class="stage-list">
+        <button class="stage-option" type="button" data-mode="sky" data-theme="sky">
+          <span class="stage-order">01</span>
+          <span class="stage-meta">
+            <span class="stage-kicker">Beginner</span>
+            <span class="stage-subname">SKY</span>
+            <strong>空</strong>
+            <em></em>
+          </span>
+          <span class="stage-summary"></span>
+          <span id="best-sky" class="stage-best">BEST SCORE 0</span>
+        </button>
+
+        <button class="stage-option" type="button" data-mode="sea" data-theme="sea">
+          <span class="stage-order">02</span>
+          <span class="stage-meta">
+            <span class="stage-kicker">Normal</span>
+            <span class="stage-subname">SEA</span>
+            <strong>海</strong>
+            <em></em>
+          </span>
+          <span class="stage-summary"></span>
+          <span id="best-sea" class="stage-best">BEST SCORE 0</span>
+        </button>
+
+        <button class="stage-option" type="button" data-mode="space" data-theme="space">
+          <span class="stage-order">03</span>
+          <span class="stage-meta">
+            <span class="stage-kicker">Hard</span>
+            <span class="stage-subname">SPACE</span>
+            <strong>宇宙</strong>
+            <em></em>
+          </span>
+          <span class="stage-summary"></span>
+          <span id="best-space" class="stage-best">BEST SCORE 0</span>
+        </button>
+
+        <div class="stage-option-card" data-theme="city">
+          <button class="stage-option stage-option-main" type="button" data-mode="city" data-theme="city">
+            <span class="stage-order">04</span>
+            <span class="stage-meta">
+              <span class="stage-kicker">Score Attack</span>
+              <span class="stage-subname">CITY</span>
+              <strong>街</strong>
+              <em></em>
+            </span>
+            <span class="stage-summary"></span>
+            <span id="best-city" class="stage-best">BEST SCORE 0</span>
+          </button>
+
+          <section class="city-track-panel city-track-panel--inline" aria-label="City soundtrack">
+            <p class="city-track-label">BGM</p>
+            <div class="city-track-options" role="group" aria-label="City soundtrack selection">
+              <button class="track-option" type="button" data-city-track="sky">空</button>
+              <button class="track-option" type="button" data-city-track="sea">海</button>
+              <button class="track-option" type="button" data-city-track="space">宇宙</button>
+              <button class="track-option" type="button" data-city-track="city">街</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <button id="titleButton" class="link-button" type="button">タイトルに戻る</button>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen result-screen" aria-label="Result" hidden>
+      <div class="clear-burst" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+      <div class="result-card">
+        <p class="eyebrow">Result</p>
+        <div class="finish-badges">
+          <p id="resultBadge" class="result-badge">RESULT</p>
+          <strong id="rushRank" class="rush-record"></strong>
+        </div>
+        <h2 id="resultTitle">Result</h2>
+        <p id="resultLead" class="result-copy"></p>
+
+      <div class="result-stats">
+        <div class="result-stat">
+          <span>Score</span>
+          <strong id="resultScore">0</strong>
+        </div>
+        <div class="result-stat">
+          <span id="resultBestLabel">Best</span>
+          <strong id="resultBest">0</strong>
+        </div>
+        <div class="result-stat">
+          <span id="resultMissLabel">Miss</span>
+          <strong id="resultMiss">0</strong>
+        </div>
+        <div class="result-stat rush-record">
+          <span>Best Combo</span>
+          <strong id="resultBestCombo">0</strong>
+        </div>
+        <div class="result-stat result-stat--time">
+          <span>Time</span>
+          <strong id="resultTime">00:00:00</strong>
+        </div>
+        <div class="result-stat result-stat--time rush-record">
+          <span>Best Time</span>
+          <strong id="resultBestTime">00:00:00.000</strong>
+        </div>
+      </div>
+
+      <div class="result-actions">
+        <button id="retryButton" class="primary-button" type="button">もう一度</button>
+        <button id="selectButton" class="secondary-button" type="button">コース選択</button>
+        <button id="homeButton" class="secondary-button" type="button">タイトルに戻る</button>
+      </div>
+      </div>
+    </section>
+
+    <section id="messageBar" class="message-bar" aria-live="polite"></section>
+    <p class="play-credit" aria-label="Gameplay credit">©再生の道／みっちー（非公式）</p>
+  </main>
+    </div>
+  </div>
+
+  <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
+  <script type="module" src="./script.js?v=2.1.0"></script>
+  <script>
+    window.__bundleBootError = "";
+    window.addEventListener("error", function (event) {
+      window.__bundleBootError = event && event.message ? event.message : "unknown error";
+    });
+
+    window.__setMessageFallback = function (text) {
+      var message = document.getElementById("messageBar");
+      if (message) {
+        message.textContent = text || "";
+      }
+    };
+
+    window.__setScreenFallback = function (screen) {
+      var intro = document.getElementById("introScreen");
+      var music = document.getElementById("musicScreen");
+      var select = document.getElementById("selectScreen");
+      var result = document.getElementById("resultScreen");
+
+      if (intro) intro.hidden = screen !== "intro";
+      if (music) music.hidden = screen !== "music";
+      if (select) select.hidden = screen !== "select";
+      if (result) result.hidden = screen !== "result";
+      if (document.body) document.body.dataset.screen = screen;
+    };
+
+    window.__supportsWebGLFallback = function () {
+      try {
+        var canvas = document.createElement("canvas");
+        return !!(
+          canvas.getContext("webgl2")
+          || canvas.getContext("webgl")
+          || canvas.getContext("experimental-webgl")
+        );
+      } catch (error) {
+        return false;
+      }
+    };
+
+    window.__openGameModeFallback = function () {
+      if (window.__openGameMode) {
+        window.__setMessageFallback("Loading...");
+        Promise.resolve(window.__openGameMode()).then(function (opened) {
+          if (opened === false) {
+            return;
+          }
+          window.__setMessageFallback("");
+        }).catch(function (error) {
+          var detail = error && error.message ? " / " + error.message : "";
+          window.__setMessageFallback("ゲーム用アセットの読み込みに失敗しました。" + detail);
+        });
+      }
+    };
+
+    window.__openMusicModeFallback = function () {
+      window.__setScreenFallback("music");
+      if (window.__openMusicMode) {
+        window.__openMusicMode();
+      }
+    };
+
+    window.__startModeFallback = function (modeKey) {
+      if (window.__bundleReadyStage !== "ready" || !window.__startMode) {
+        var stage = window.__bundleReadyStage || "unknown";
+        var detail = window.__bundleBootError ? " / " + window.__bundleBootError : "";
+        window.__setMessageFallback("ゲーム本体の初期化が途中で止まっています。stage: " + stage + detail);
+        return;
+      }
+
+      if (!window.__supportsWebGLFallback()) {
+        window.__setMessageFallback("この IAB では WebGL が使えないため、3Dゲームを開始できません。");
+        return;
+      }
+
+      window.__setMessageFallback("3Dシーンを起動しています...");
+      window.__setScreenFallback("running");
+      window.setTimeout(function () {
+        Promise.resolve(window.__startMode(modeKey)).then(function (started) {
+          if (started === false) {
+            if (document.body && document.body.dataset.screen !== "select") {
+              window.__setScreenFallback("select");
+            }
+            return;
+          }
+          window.__setMessageFallback("");
+        }).catch(function (error) {
+          var detail = error && error.message ? " / " + error.message : "";
+          window.__setScreenFallback("select");
+          window.__setMessageFallback("3Dシーンの起動に失敗しました。IAB では WebGL 初期化が止まることがあります。" + detail);
+        });
+      }, 0);
+    };
+
+    window.__penguinReady = window.__penguinReady === true;
+    window.addEventListener("load", function () {
+      window.setTimeout(function () {
+        if (window.__penguinReady) {
+          return;
+        }
+
+        var message = document.getElementById("messageBar");
+        if (message) {
+          message.textContent = "three.js の読み込みに失敗しました。GitHub Pages か http:// のローカルサーバーで開いてください。";
+        }
+      }, 2000);
+    });
+  </script>
+</body>
+</html>

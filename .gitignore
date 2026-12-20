@@ -1,0 +1,8 @@
+chrome-profile/
+node_modules/
+server.err.log
+server.out.log
+npm-debug.log*
+server-*.log
+Thumbs.db
+.DS_Store
