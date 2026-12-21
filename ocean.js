@@ -1,10 +1,38 @@
 import * as THREE from "./vendor/three.module.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOceanWorld } from "./ocean-world.js?v=2.1.3";
+import { createOceanWorld } from "./ocean-world.js?v=2.1.5";
 import { createFinish, FINISH_SECONDS } from "./ocean-finish.js?v=2.1.0";
-import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.3";
+import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.6";
 
 export const goalLabel = GOAL_DISTANCE.toLocaleString("en-US") + "m";
+
+// Share the sky's dusk transition. Brighten only pickups, in their existing
+// draw pass, so the sea and distant scenery retain their night colours.
+function lightPickups(templates, night) {
+  function applyNightLight(shader) {
+    shader.uniforms.pickupNight = night;
+    shader.fragmentShader = "uniform float pickupNight;\n" + shader.fragmentShader
+      .replace("#include <opaque_fragment>", `
+        #ifdef PHONG
+          outgoingLight += diffuseColor.rgb * pickupNight * .92;
+        #elif defined(USE_COLOR)
+          outgoingLight += pickupNight * vec3(.14);
+        #endif
+        #include <opaque_fragment>
+      `)
+      .replace("#include <fog_fragment>", `
+        vec3 clearPickup = gl_FragColor.rgb;
+        #include <fog_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, clearPickup, .8 * pickupNight);
+      `);
+  }
+  for (const template of Object.values(templates)) {
+    template.traverse(part => {
+      if (!part.isMesh) return;
+      for (const material of [part.material].flat()) material.onBeforeCompile = applyNightLight;
+    });
+  }
+}
 
 function makeFish(compact) {
   const fish = new THREE.Group();
@@ -213,6 +241,7 @@ export function createOcean(playSound, compact = false) {
   const templates = {
     ring:makeRing(false,compact), fork:makeRing(true,compact), fish:makeFish(compact), star:makeStar()
   };
+  lightPickups(templates,world.night);
   const models = new Map();
   const pickups = new THREE.Group();
   scene.add(pickups);
@@ -230,7 +259,7 @@ export function createOcean(playSound, compact = false) {
     pickups.clear();
     first = end = 0;
     if (run) run.reset();
-    else run = createOceanRun();
+    else run = createOceanRun(compact);
     world.prepare(GOAL_DISTANCE);
     const {items} = run;
     for (let i=0; i<items.length; i++) {
@@ -348,7 +377,11 @@ export function createOcean(playSound, compact = false) {
     const distance = demo ? demoDistance : run.distance;
     const x = demo ? Math.sin(time*.19)*6 : run.x;
     const y = demo ? 5+Math.sin(time*.38) : run.y;
-    camera.position.set(x * (mobile ? .88 : .71), y*.84 + 4.2, mobile ? 13 : 10);
+    const touchFlight = compact && !demo;
+    const followX = touchFlight ? .78 : (mobile ? .88 : .71);
+    // Keep the horizon fixed at the starting altitude when changing follow.
+    const cameraY = touchFlight ? MID*.84 + (y-MID)*.55 : y*.84;
+    camera.position.set(x * followX, cameraY + 4.2, mobile ? 13 : 10);
     camera.rotation.set(demo ? -.085 : -.11,-x*.009,demo ? 0 : bank,"YXZ");
     bird.position.set(x,y-.97,0);
     bird.visible = !demo;

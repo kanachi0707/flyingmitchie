@@ -46,7 +46,8 @@ function route(i, alternate = false) {
   return { x: side * 7.4 + x * .48, y: 2 * MID - y };
 }
 
-export function createOceanRun() {
+export function createOceanRun(touch = false) {
+  const response = touch ? 15 : 10;
   const items = [];
   const stars = [];
   let nextItem = 0;
@@ -87,8 +88,9 @@ export function createOceanRun() {
     run.distance = Math.min(GOAL_DISTANCE, start + run.speed * dt);
     const travel = run.distance - start;
     if (run.distance === GOAL_DISTANCE) dt = travel / run.speed;
-    const dx = (targetX - run.x) * (1 - Math.exp(-dt * 10));
-    const dy = (targetY - run.y) * (1 - Math.exp(-dt * 10));
+    const follow = 1 - Math.exp(-dt * response);
+    const dx = (targetX - run.x) * follow;
+    const dy = (targetY - run.y) * follow;
     run.elapsed += dt;
     let advanced = 0;
     // Only visit newly crossed planes, even though the entire route is resident.

@@ -1,10 +1,11 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
+import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.4";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.6";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
 import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
-import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.3";
+import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.6";
 import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.3";
 import { createSpaceDebris } from "./space-debris.js";
 import { createClassicScenery } from "./classic-scenery.js";
@@ -542,23 +543,22 @@ import { createClassicScenery } from "./classic-scenery.js";
   function formatElapsedTime(seconds, precise = false) {
     const ms = Math.max(0, Math.round(seconds * 1000));
     const wholeSeconds = precise ? Math.floor(ms / 1000) : Math.max(0, Math.floor(seconds));
-    const hours = String(Math.floor(wholeSeconds / 3600)).padStart(2, "0");
-    const minutes = String(Math.floor((wholeSeconds % 3600) / 60)).padStart(2, "0");
+    const totalMinutes = Math.floor(wholeSeconds / 60);
+    const minutes = String(precise ? totalMinutes : totalMinutes % 60).padStart(2, "0");
     const secs = String(wholeSeconds % 60).padStart(2, "0");
-    return `${hours}:${minutes}:${secs}` + (precise ? "." + String(ms % 1000).padStart(3, "0") : "");
+    if (precise) return `${minutes}:${secs}.${String(ms % 1000).padStart(3, "0")}`;
+    const hours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+    return `${hours}:${minutes}:${secs}`;
   }
 
   function detectDeviceMode() {
     let coarse = false;
     try {
-      coarse = !!(
-        (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches)
-        || navigator.maxTouchPoints > 0
-      );
+      coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
     } catch {
       coarse = false;
     }
-    if (coarse) {
+    if (usesMobileLayout(navigator, coarse)) {
       return {
         key: "touch",
         badge: "AUTO: MOBILE TOUCH",
@@ -581,7 +581,7 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   function updateTouchOrientationState() {
     document.body.dataset.touchOrientation = isTouchLandscape() ? "landscape" : "portrait";
-    document.body.dataset.mobileLayout = useMobileCameraRig() ? "true" : "false";
+    document.body.dataset.mobileLayout = String(state.deviceMode.key === "touch");
   }
 
   function getViewportMetrics() {
@@ -654,11 +654,6 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
   }
 
-  function useMobileCameraRig() {
-    const viewportMin = Math.min(window.innerWidth || 0, window.innerHeight || 0);
-    return state.deviceMode.key === "touch" || viewportMin <= 640;
-  }
-
   function getMobileViewportProfile() {
     const viewport = getViewportMetrics();
     const shortEdge = Math.max(1, Math.min(viewport.width, viewport.height));
@@ -677,7 +672,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function getCameraRigConfig() {
-    if (useMobileCameraRig()) {
+    if (state.deviceMode.key === "touch") {
       const mobileViewport = getMobileViewportProfile();
       const fitBlend = mobileViewport.fitBlend;
       return {

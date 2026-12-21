@@ -4,6 +4,17 @@ import {
   createOceanRun, GOAL_DISTANCE, isMilestone, MID, rankForRun, RING_COUNT
 } from "../ocean-run.js";
 
+test("touch flight responds faster on both axes without changing forward speed", () => {
+  for (const touch of [false, true]) {
+    const run = createOceanRun(touch);
+    const fraction = 1 - Math.exp(-.1 * (touch ? 15 : 10));
+    for (let i=0; i<6; i++) run.step(1/60, 8, MID-4, assert.fail);
+    assert.ok(Math.abs(run.x - 8*fraction) < 1e-9);
+    assert.ok(Math.abs(run.y - (MID-4*fraction)) < 1e-9);
+    assert.equal(run.speed,32);
+  }
+});
+
 test("all 10 km of pickups exist before flight and keep their identities on retry", () => {
   const run = createOceanRun();
   const originals = new Set(run.items);

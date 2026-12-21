@@ -388,5 +388,5 @@ export function createOceanWorld(scene, compact = false) {
     move(demo ? distance%448 : distance,cliffs);
     landmarks(distance,time,zone);
   }
-  return {prepare,update};
+  return {prepare,update,night:uniforms.night};
 }
