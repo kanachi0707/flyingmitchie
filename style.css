@@ -1724,7 +1724,12 @@ body[data-screen="result"] .result-screen {
   min-height: 0;
   max-height: 100%;
   overflow-y: auto;
+  scrollbar-width: none;
   align-content: safe center;
+}
+
+.result-screen::-webkit-scrollbar {
+  display: none;
 }
 
 body[data-screen="running"] .score-hud {
