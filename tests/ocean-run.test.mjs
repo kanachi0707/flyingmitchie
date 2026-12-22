@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  createOceanRun, GOAL_DISTANCE, isMilestone, MID, rankForRun, RING_COUNT
+  createOceanRun, GOAL_DISTANCE, honorsForRun, isMilestone, MID, RANGE, RISE, rankForRun, RING_COUNT
 } from "../ocean-run.js";
+
+const honorForRun = run => honorsForRun(run)[0]?.name ?? null;
+
+test("all earned titles are available in grade order, only after finishing", () => {
+  const run = {distance:GOAL_DISTANCE, rings:437, rainbows:119, maxCombo:437, score:3187950, fish:42, stars:8};
+  assert.deepEqual(honorsForRun(run).map(h=>h.name),[
+    "伝説の海王","虹の航海士","蒼海のエース","リングの達人","海の釣り名人","連鎖の達人","大漁みっちー"
+  ]);
+  assert.deepEqual(honorsForRun({...run,distance:9999}),[]);
+  assert.deepEqual(honorsForRun({...run,fish:57,stars:15}).map(h=>h.icon),
+    ["chest","trident","compass","stars","ace","ring","hook","chain","comet","fish"]);
+});
 
 test("touch flight responds faster on both axes without changing forward speed", () => {
   for (const touch of [false, true]) {
@@ -49,6 +61,58 @@ test("rank uses collected rows, not score or bonus items", () => {
 test("milestones include every hundred after the first", () => {
   assert.deepEqual(Array.from({length:454}, (_,i)=>i).filter(isMilestone),
     [10,30,50,100,200,300,400]);
+});
+
+test("a pickup-free flight earns a title only at the finish, even zero-point items disqualify it", () => {
+  const run = createOceanRun();
+  assert.equal(honorForRun(run),null);
+  for (let i=0; i<20000 && run.distance<GOAL_DISTANCE; i++) {
+    run.step(1/60,RANGE,MID+RISE,assert.fail);
+  }
+  assert.equal(run.distance, GOAL_DISTANCE);
+  assert.equal(honorForRun(run),"すり抜け名人");
+  for (const item of [{rings:1},{rings:1,rainbows:1},{fish:1},{stars:1}]) {
+    assert.equal(honorForRun({...run,...item}),null);
+  }
+});
+
+test("legend titles no longer require collecting every ring", () => {
+  const run = {distance:GOAL_DISTANCE, rings:440, score:4000000, fish:57, stars:15};
+  assert.equal(honorForRun({...run,distance:9999}),null);
+  assert.deepEqual(honorsForRun(run).filter(h=>h.tier==="legend").map(h=>h.icon),["crown","chest"]);
+  assert.equal(honorForRun({...run,score:3999975}),"大海の収集王");
+  for (const missing of [{stars:14},{fish:56}]) {
+    assert.ok(!honorsForRun({...run,...missing}).some(h=>h.icon==="chest"));
+  }
+});
+
+test("speed title only requires a displayed time below 01:50.000", () => {
+  const run = {distance:GOAL_DISTANCE, rings:399};
+  assert.equal(honorForRun({...run,elapsed:109.9996}),null);
+  assert.equal(honorForRun({...run,elapsed:109.999}),"音速の海鳥");
+});
+
+test("individual pickup and combo thresholds include the boundary", () => {
+  for (const [field,n,icon,tier] of [
+    ["rings",453,"wing","platinum"], ["rainbows",200,"rainbow","platinum"],
+    ["rainbows",100,"compass","gold"], ["stars",15,"stars","gold"],
+    ["rings",400,"ring","silver"], ["fish",40,"hook","silver"],
+    ["maxCombo",380,"chain","bronze"], ["stars",10,"comet","bronze"], ["fish",30,"fish","bronze"]
+  ]) {
+    const earned = value => honorsForRun({distance:GOAL_DISTANCE,[field]:value}).find(h=>h.icon===icon);
+    assert.equal(earned(n-1),undefined,icon);
+    assert.equal(earned(n)?.tier,tier,icon);
+  }
+});
+
+test("score medals accumulate at 2M, 3M and 4M", () => {
+  const icons = score => honorsForRun({distance:GOAL_DISTANCE,score}).map(h=>h.icon);
+  assert.deepEqual(icons(1999975),[]);
+  assert.deepEqual(icons(2000000),["ace"]);
+  assert.deepEqual(icons(2999975),["ace"]);
+  assert.deepEqual(icons(3000000),["trident","ace"]);
+  assert.deepEqual(icons(3999975),["trident","ace"]);
+  assert.deepEqual(icons(4000000),["crown","trident","ace"]);
 });
 
 test("aura overlapping a fork awards only the rainbow ring", () => {

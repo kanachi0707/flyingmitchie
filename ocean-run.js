@@ -1,3 +1,5 @@
+import { compileHonors } from "./honor-rules.js";
+
 export const GOAL_DISTANCE = 10000; // metres
 export const ZONE_NAMES = ["Sunrise Coast","Tropical Blue","Emerald Islands","Sunset Bay","Starry Ocean"];
 const FIRST_RING = 46;
@@ -22,7 +24,42 @@ export const RADIUS = 2.25;
 export const AURA_RADIUS = RADIUS;
 const START_SPEED = 32;
 const STAR_COUNT = 15;
+const FISH_COUNT = Math.floor((RING_COUNT - 3) / 8) + 1;
 const STAR_SECTION = Math.floor(GOAL_DISTANCE / SPACING / STAR_COUNT);
+const isRainbowRow = i => i % 8 >= 4;
+const ringPoints = (combo, rainbow) => (100 + 25 * (combo - 1)) * (rainbow ? 3 : 1);
+let rainbowCount = 0;
+let maxScore = 0;
+for (let i = 0; i < RING_COUNT; i++) {
+  if (isRainbowRow(i)) rainbowCount++;
+  maxScore += ringPoints(i + 1, isRainbowRow(i));
+}
+
+export const LIMITS = {score:maxScore, rings:RING_COUNT, rainbows:rainbowCount, fish:FISH_COUNT,
+  stars:STAR_COUNT, maxCombo:RING_COUNT, elapsed:GOAL_DISTANCE / START_SPEED};
+
+export const DEFAULT_HONORS = [
+  ["legend","crown","七つの海の覇者",["score","gte",4000000]],
+  ["legend","chest","大海の収集王",["fish","eq",57],["stars","eq",15]],
+  ["platinum","trident","伝説の海王",["score","gte",3000000]],
+  ["platinum","wing","無欠の飛行士",["rings","eq",453]],
+  ["platinum","rainbow","虹の支配者",["rainbows","gte",200]],
+  ["gold","compass","虹の航海士",["rainbows","gte",100]],
+  ["gold","bolt","音速の海鳥",["elapsed","lt",110]],
+  ["silver","ace","蒼海のエース",["score","gte",2000000]],
+  ["silver","ring","リングの達人",["rings","gte",400]],
+  ["bronze","chain","連鎖の達人",["maxCombo","gte",380]],
+  ["gold","stars","星を集めし者",["stars","eq",15]],
+  ["bronze","comet","星追いの翼",["stars","gte",10]],
+  ["silver","hook","海の釣り名人",["fish","gte",40]],
+  ["bronze","fish","大漁みっちー",["fish","gte",30]],
+  ["secret","ghost","すり抜け名人",["rings","eq",0],["rainbows","eq",0],["fish","eq",0],["stars","eq",0]]
+].map(([tier,icon,name,...rules]) => ({tier,icon,name,mode:"all",rules}));
+
+export const HONORS = compileHonors(DEFAULT_HONORS);
+export function honorsForRun(run, honors = HONORS) {
+  return run.distance >= GOAL_DISTANCE ? honors.filter(honor => honor.earned(run)) : [];
+}
 
 function randomStarRow(section) {
   // Keep stars spaced out across the course.
@@ -118,11 +155,9 @@ export function createOceanRun(touch = false) {
         run.combo++;
         run.maxCombo = Math.max(run.maxCombo, run.combo);
         run.remaining = COMBO_TIME;
-        points = 100 + 25 * (run.combo - 1);
-        if (item.kind === "fork") {
-          points *= 3;
-          run.rainbows++;
-        }
+        const rainbow = item.kind === "fork";
+        points = ringPoints(run.combo, rainbow);
+        if (rainbow) run.rainbows++;
         run.score += points;
       }
       collect(item, points);
@@ -135,7 +170,7 @@ export function createOceanRun(touch = false) {
   }
   for (let i = 0; i < RING_COUNT; i++) {
     if (i % 8 === 2) items.push({kind:"fish", index:i});
-    if (i % 8 >= 4) items.push({kind:"fork", index:i});
+    if (isRainbowRow(i)) items.push({kind:"fork", index:i});
     items.push({kind:"ring", index:i});
   }
   for (const item of items) place(item,item.index);

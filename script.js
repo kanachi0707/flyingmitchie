@@ -1,11 +1,13 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
+import { setupResultShare } from "./result-share.js?v=2.1.14";
+import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.6";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.16";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
 import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
-import { isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.6";
+import { honorsForRun, isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.16";
 import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.3";
 import { createSpaceDebris } from "./space-debris.js";
 import { createClassicScenery } from "./classic-scenery.js";
@@ -373,6 +375,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     return button;
   });
   const resultBadge = document.querySelector("#resultBadge");
+  const showHonors = setupHonors(document.querySelector("#rushHonors"));
   const resultTitle = document.querySelector("#resultTitle");
   const resultLead = document.querySelector("#resultLead");
   const resultScore = document.querySelector("#resultScore");
@@ -3239,6 +3242,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     state.running = false;
     state.musicPreviewPlaying = false;
     stopBgmTracks(false);
+    showHonors(mode.key === "ocean" ? honorsForRun(ocean.run) : []);
     if (mode.key === "ocean") {
       const run = ocean.run;
       const records = [
@@ -4113,7 +4117,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
-    if (state.paused || oceanLoading.open) {
+    if (state.paused || oceanLoading.open || shareDialog.open) {
       requestAnimationFrame(tick);
       return;
     }
@@ -4797,6 +4801,13 @@ import { createClassicScenery } from "./classic-scenery.js";
     openIntro();
   });
 
+  const shareDialog = setupResultShare(() => {
+    // WebGL clears its buffer after compositing. Capture a fresh frame on demand.
+    if (state.modeKey === "ocean") ocean.render(renderer,camera.aspect,0,true,state.time,true);
+    else renderer.render(scene,camera);
+    return renderer.domElement;
+  });
+
   bindUiEvent(retryButton, "click", () => {
     void startMode(state.modeKey);
   });
@@ -4901,7 +4912,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }, { passive: true });
 
   window.addEventListener("keydown", (event) => {
-    if (state.paused || oceanLoading.open) return;
+    if (state.paused || oceanLoading.open || shareDialog.open) return;
     if (state.screen === "intro" && howToPlayModal.hidden && !event.target.closest?.("button") && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       void startMode("ocean");
@@ -4925,7 +4936,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
-    if (state.screen === "result" && event.key === "Enter") {
+    if (state.screen === "result" && event.key === "Enter" && !event.target.closest?.("button")) {
       event.preventDefault();
       void startMode(state.modeKey);
       return;

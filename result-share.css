@@ -1,0 +1,112 @@
+#shareResult {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px 20px;
+  border: 1px solid #ffffff60;
+  background: #06080d;
+  color: white;
+  font: 700 .95rem "Zen Kaku Gothic New", sans-serif;
+  cursor: pointer;
+}
+
+#shareResult:is(:hover,:focus-visible) { border-color: #88efff; }
+
+@media (max-width: 720px), (orientation: landscape) and (max-height: 640px) {
+  .result-card .result-actions {
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+    gap: 6px;
+  }
+  .result-card .result-actions button,
+  .result-card .result-actions #shareResult {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    padding: 10px 4px;
+    font-size: clamp(11px,3.3vw,14px);
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .result-card #shareResult { gap: 2px; }
+}
+
+#shareDialog {
+  width: min(440px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  margin: auto;
+  background: linear-gradient(155deg,#142e4e,#071426 64%);
+  border: 1px solid #a4e9ff66;
+  border-radius: 16px;
+  box-shadow: 0 20px 80px #0008;
+  color: #f7fcff;
+}
+
+#shareDialog::backdrop { background: #020d1fe0; }
+#shareDialog header, .share-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+#shareHeading { margin: 0; font-size: 19px; }
+#sharePreview {
+  display: block;
+  max-width: 100%;
+  max-height: 36dvh;
+  margin: 10px auto 14px;
+  border-radius: 6px;
+}
+#shareText {
+  display: block;
+  resize: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: 500 14px/1.45 "Zen Kaku Gothic New", sans-serif;
+  color: white;
+  padding: 0;
+  user-select: text;
+}
+#shareNote {
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 10px 0;
+  color: #b6ddf7;
+}
+#shareDialog :is(button,a) {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 1px solid #ffffff42;
+  border-radius: 8px;
+  background: #ffffff0c;
+  font: 700 13px "Zen Kaku Gothic New", sans-serif;
+  color: white;
+  text-decoration: none;
+  min-height: 40px;
+  padding: 6px 2px;
+}
+#shareDialog :is(button,a):is(:hover,:focus-visible) { border-color: #8fefff; }
+#shareDialog #closeShare { width: 40px; font: 24px/1 sans-serif; border: none; }
+#shareDialog #sendShare {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 12px;
+  background: linear-gradient(110deg,#a0faff,#50ceff);
+  color: #022139;
+  font-size: 15px;
+}
+.share-tools > * { flex: 1; text-align: center; }
+#shareDialog #openShare { background: #05080d; }
+
+@media (max-height: 640px) {
+  #shareDialog { padding: 12px; }
+  #sharePreview { max-height: 26dvh; margin-block: 5px 8px; }
+  #shareNote { margin-block: 6px; }
+}

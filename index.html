@@ -44,7 +44,8 @@
     rel="stylesheet"
   >
   <link rel="stylesheet" href="./style.css?v=2.0.11">
-  <link rel="stylesheet" href="./ocean.css?v=2.1.4">
+  <link rel="stylesheet" href="./ocean.css?v=2.1.17">
+  <link rel="stylesheet" href="./result-share.css?v=2.1.11">
 </head>
 <body data-stage="sky" data-screen="intro">
   <div id="viewportRoot" class="viewport-root">
@@ -294,6 +295,13 @@
         </div>
         <h2 id="resultTitle">Result</h2>
         <p id="resultLead" class="result-copy"></p>
+        <section id="rushHonors" class="rush-record" aria-label="今回の獲得称号" hidden>
+          <button type="button" class="honor-prev" aria-label="前の称号" data-html2canvas-ignore>‹</button>
+          <div class="honor-row" aria-live="polite"></div>
+          <button type="button" class="honor-next" aria-label="次の称号" data-html2canvas-ignore>›</button>
+          <small class="honor-count" data-html2canvas-ignore></small>
+          <div class="honor-note" role="status" data-html2canvas-ignore hidden></div>
+        </section>
 
       <div class="result-stats">
         <div class="result-stat">
@@ -325,6 +333,9 @@
       <div class="result-actions">
         <button id="retryButton" class="primary-button" type="button">もう一度</button>
         <button id="selectButton" class="secondary-button" type="button">コース選択</button>
+        <button id="shareResult" type="button" aria-haspopup="dialog" aria-label="Xでシェア">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M18.9 2H22l-7.2 8.2L23.3 22h-6.6l-5.2-7.1L5.3 22H2.1l7.9-9L1.8 2h6.8l4.7 6.3L18.9 2ZM17.7 20h2L7.5 3.9H5.4L17.7 20Z"/></svg>でシェア
+        </button>
         <button id="homeButton" class="secondary-button" type="button">タイトルに戻る</button>
       </div>
       </div>
@@ -336,8 +347,23 @@
     </div>
   </div>
 
+  <dialog id="shareDialog" aria-labelledby="shareHeading">
+    <header>
+      <h2 id="shareHeading">Xでシェア</h2>
+      <button id="closeShare" type="button" aria-label="閉じる" autofocus>×</button>
+    </header>
+    <img id="sharePreview" alt="今回のスコア画面" hidden>
+    <textarea id="shareText" aria-label="投稿文" readonly rows="3"></textarea>
+    <p id="shareNote" role="status"></p>
+    <button id="sendShare" type="button" hidden>画像付きで共有</button>
+    <div class="share-tools">
+      <button id="copyShare" type="button">本文コピー</button>
+      <a id="saveShare" hidden>画像を保存</a>
+      <a id="openShare" target="_blank" rel="noopener noreferrer" hidden>Xを開く</a>
+    </div>
+  </dialog>
   <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
-  <script type="module" src="./script.js?v=2.1.8"></script>
+  <script type="module" src="./script.js?v=2.1.17"></script>
   <script>
     window.__bundleBootError = "";
     window.addEventListener("error", function (event) {

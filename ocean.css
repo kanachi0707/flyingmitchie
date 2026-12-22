@@ -300,6 +300,115 @@ body[data-rush="true"] .result-screen h2 {
   font-size: clamp(30px, 6vw, 52px);
 }
 
+body[data-rush="true"] .result-card:has(#rushHonors:not([hidden])) {
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px;
+}
+body[data-rush="true"] .result-card:has(#rushHonors:not([hidden])) .eyebrow { display:none; }
+#rushHonors {
+  position:relative;
+  width: min(100%, 550px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  row-gap:4px;
+}
+.honor-row {
+  flex:1;
+  min-width:0;
+  display:flex;
+  gap:8px;
+  justify-content:center;
+  touch-action:pan-y;
+  user-select:none;
+}
+.honor-badge {
+  --metal:#ffdc72;
+  --shade:#49351d;
+  flex:1;
+  min-width:0;
+  max-width:240px;
+  min-height:62px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  padding:2px;
+  text-align:left;
+  white-space:nowrap;
+  background:linear-gradient(115deg,var(--shade),#101c32 95%);
+  border:1px solid var(--metal);
+  box-shadow:inset 0 0 0 2px #0b1522,inset 0 0 0 3px #ffffff18;
+  color:white;
+  font:900 17px/1.45 "Zen Kaku Gothic New",sans-serif;
+  cursor:pointer;
+}
+.honor-badge.legend {
+  --metal:#fff3ad;
+  background:linear-gradient(120deg,#713564,#352b63 38%,#13416a 75%,#106258);
+  border-image:linear-gradient(100deg,#fff991,#ff8ac9,#70edff,#91ffbd) 1;
+}
+.honor-badge.platinum { --metal:#89f6ff; --shade:#095071; }
+.honor-badge.silver { --metal:#c1dafa; --shade:#293e58; }
+.honor-badge.bronze { --metal:#ffb18b; --shade:#502e26; }
+.honor-badge.secret { --metal:#dfa0ff; --shade:#401b59; }
+.honor-badge:is(:focus-visible,[aria-expanded=true]) {outline:2px solid var(--metal);outline-offset:1px;}
+.honor-badge img {width:39px; pointer-events:none;}
+.honor-badge span {min-width:0;}
+.honor-badge b {display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.15;}
+.honor-badge small {
+  display:block;
+  font:900 11px "Orbitron","Segoe UI",sans-serif;
+  color:var(--metal);
+  letter-spacing:.14em;
+}
+.honor-prev,.honor-next {
+  width:38px;
+  height:52px;
+  background:transparent;
+  border:none;
+  color:#a9ecff;
+  padding:0;
+  font:700 32px/1 "Segoe UI",sans-serif;
+  cursor:pointer;
+}
+#rushHonors button:disabled {opacity:.32;cursor:default;}
+.honor-count,.honor-note {
+  width:100%;
+  color:#c3edff;
+  font-size:12px;
+  font-weight:700;
+}
+.honor-count {letter-spacing:.12em;font-variant-numeric:tabular-nums;}
+.honor-count:empty {display:none;}
+.honor-note.is-hover {
+  position:absolute;
+  bottom:calc(100% + 5px);
+  width:fit-content;
+  max-width:100%;
+  padding:7px 14px;
+  border:1px solid #77dced;
+  border-radius:7px;
+  background:#071a32;
+  color:#e3fbff;
+  font-size:14px;
+  box-shadow:0 4px 16px #0006;
+  pointer-events:none;
+}
+@media(max-width:560px) {
+  .honor-row {gap:5px;}
+  .honor-badge {min-height:50px;gap:4px;font-size:clamp(11px,3.25vw,15px);}
+  .honor-badge img {width:clamp(20px,6.5vw,32px);}
+  .honor-badge small {font-size:9px;}
+  .honor-prev,.honor-next {width:24px;font-size:24px;height:48px;}
+  .honor-count {font-size:10px;}
+}
+@media(max-width:355px) {
+  .honor-badge {flex-direction:column;gap:0;min-height:61px;text-align:center;}
+  .honor-badge img {width:19px;}
+}
+
 body[data-rush="true"] .result-screen .result-stat:nth-child(even) span {
   color: #ffe787;
 }
