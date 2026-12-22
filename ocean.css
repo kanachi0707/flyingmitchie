@@ -2,8 +2,33 @@ body[data-rush="true"][data-device-mode="touch"][data-screen="running"] .grain {
   display: none;
 }
 
+#openingLoading,
 #oceanLoading::backdrop {
   background: radial-gradient(ellipse at 50% 100%, #077d9e, #063566 64%, #051c40);
+}
+
+#openingLoading {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: #cefaff;
+  font: 800 13px "Orbitron", "Zen Kaku Gothic New", sans-serif;
+  letter-spacing: .12em;
+}
+
+#openingLoading strong {
+  color: #ffeb79;
+  font-size: clamp(20px, 5vw, 32px);
+  font-style: italic;
+}
+
+#openingLoading progress {
+  width: min(70vw, 310px);
+  accent-color: #76ffdf;
 }
 
 #oceanLoading {

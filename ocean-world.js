@@ -312,22 +312,55 @@ function makeLandmarks(scene) {
   nose.scale.set(.83,.18,.22);
   nose.position.set(1.78,-.15,0);
   dolphin.add(nose);
+  const flukes = new THREE.Group();
+  flukes.position.x = -1.5;
+  dolphin.add(flukes);
   for (const side of [-1,1]) {
     const tail = body.clone();
-    tail.position.set(-2,0,side*.42);
+    tail.position.set(-.5,0,side*.42);
     tail.scale.set(.55,.12,.7);
     tail.rotation.y = -side*.56;
-    dolphin.add(tail);
+    flukes.add(tail);
   }
   scene.add(ridge,dolphin);
-  return (distance,time,zone) => {
+
+  function jumpInDemo(camera,time) {
+    // The demo travels slowly. Let the dolphin jump on its own clock instead.
+    const period = 4.2;
+    const t = (time % period) / 2.2;
+    dolphin.visible = t < 1;
+    if (!dolphin.visible) return;
+    const side = Math.floor(time/period) % 2 ? 1 : -1;
+    // In portrait the menu fills the middle, so jump in the foreground.
+    const portrait = camera.aspect < 1;
+    const depth = portrait ? 16 - 4*t : 32 - 14*t;
+    const halfWidth = depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+    const offset = Math.min(halfWidth, 31) * (.94 - (portrait ? .72 : .6)*t);
+    const arc = 2*t - 1;
+    dolphin.scale.setScalar(portrait ? .56 : 1);
+    dolphin.position.set(
+      camera.position.x - depth*Math.tan(camera.rotation.y) + side*offset,
+      (portrait ? 5.25 : 7)*(1-arc*arc) - 3,
+      camera.position.z - depth
+    );
+    dolphin.rotation.set(0, side > 0 ? Math.PI : 0, Math.atan(-1.65*arc), "YXZ");
+    flukes.rotation.z = .38*Math.sin(t*5*Math.PI);
+  }
+
+  return (distance,time,zone,demo,camera) => {
     const leap = (distance%340)/340;
-    dolphin.visible = zone>=1 && zone<2 && leap>.1 && leap<.9;
-    if (dolphin.visible) {
+    dolphin.visible = zone>=1 && zone<2;
+    if (dolphin.visible && demo) {
+      jumpInDemo(camera,time);
+    } else if (dolphin.visible && leap>.1 && leap<.9) {
       const side = Math.floor(distance/340)%2 ? 1 : -1;
       const angle = (leap-.35)*Math.PI*2;
+      dolphin.scale.setScalar(1);
       dolphin.position.set(side*(18-5*Math.sin(angle)), 5*Math.cos(angle)-1, leap*340-175);
-      dolphin.rotation.set(0,side>0 ? Math.PI : 0,-angle*.68);
+      dolphin.rotation.set(0,side>0 ? Math.PI : 0,-angle*.68,"XYZ");
+      flukes.rotation.z = 0;
+    } else {
+      dolphin.visible = false;
     }
     ridge.visible = zone>1.75 && zone<3.25;
     if (ridge.visible) {
@@ -386,7 +419,7 @@ export function createOceanWorld(scene, compact = false) {
     sky.position.copy(camera.position);
     const cliffs = THREE.MathUtils.smoothstep(zone,1.7,2.1) * (1-THREE.MathUtils.smoothstep(zone,2.9,3.3));
     move(demo ? distance%448 : distance,cliffs);
-    landmarks(distance,time,zone);
+    landmarks(distance,time,zone,demo,camera);
   }
   return {prepare,update,night:uniforms.night};
 }

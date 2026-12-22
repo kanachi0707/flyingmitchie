@@ -4,7 +4,7 @@ import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
 import { setupResultShare } from "./result-share.js?v=2.1.14";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.16";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.19";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
 import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
 import { honorsForRun, isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.16";
@@ -304,6 +304,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   MODES.city.detail = "ENDLESS";
 
   const viewportFrame = document.querySelector("#viewportFrame");
+  const openingLoading = document.querySelector("#openingLoading");
   const sceneRoot = document.querySelector("#sceneRoot");
   const introScreen = document.querySelector("#introScreen");
   const musicScreen = document.querySelector("#musicScreen");
@@ -4912,7 +4913,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }, { passive: true });
 
   window.addEventListener("keydown", (event) => {
-    if (state.paused || oceanLoading.open || shareDialog.open) return;
+    if (!openingLoading.hidden || state.paused || oceanLoading.open || shareDialog.open) return;
     if (state.screen === "intro" && howToPlayModal.hidden && !event.target.closest?.("button") && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       void startMode("ocean");
@@ -4966,12 +4967,32 @@ import { createClassicScenery } from "./classic-scenery.js";
     pinSkyMountainsToViewportFloor();
   });
 
-  openIntro();
-  void ensureScene({ interactive: false });
-  window.__bundleReadyStage = "ready";
+  async function startOpening() {
+    openIntro();
+    window.__bundleReadyStage = "opening";
+    const logo = introScreen.querySelector(".title-logo");
+    const decoded = logo.decode().catch(() => {}); // Keep the alt text if the logo is unavailable.
+    // Paint the loader before the synchronous WebGL setup, even on a warm cache.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const [ready] = await Promise.all([ensureScene(), decoded]);
+    if (!ready) {
+      window.__openingFailed();
+      return;
+    }
+    ocean.render(renderer, camera.aspect, 0, true, state.time);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    openingLoading.hidden = true;
+    document.querySelector("#viewportRoot").inert = false;
+    window.__bundleReadyStage = "ready";
+  }
+  startOpening().catch(error => {
+    console.error(error);
+    window.__openingFailed();
+  });
   } catch (error) {
     window.__bundleBootError = error && error.message ? error.message : String(error);
     window.__bundleReadyStage = `${window.__bundleReadyStage || "unknown"}:error`;
+    window.__openingFailed();
     throw error;
   }
 })();
