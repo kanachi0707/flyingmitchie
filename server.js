@@ -43,6 +43,11 @@ function resolvePath(urlPath) {
 }
 
 const server = http.createServer((req, res) => {
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   let fullPath;
   try {
     fullPath = resolvePath(req.url || "/");
