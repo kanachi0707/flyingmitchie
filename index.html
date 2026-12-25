@@ -53,7 +53,7 @@
     href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Space+Grotesk:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap"
     id="titleFonts" rel="stylesheet" media="print"
   >
-  <link rel="stylesheet" href="./style.css?v=2.0.12">
+  <link rel="stylesheet" href="./style.css?v=2.1.21">
   <link rel="stylesheet" href="./ocean.css?v=2.1.19">
   <link rel="stylesheet" href="./result-share.css?v=2.1.11">
 </head>
@@ -68,6 +68,7 @@
     <div id="viewportFrame" class="viewport-frame">
       <div id="sceneRoot" class="scene-root" aria-hidden="true"></div>
       <div class="grain" aria-hidden="true"></div>
+      <div id="padNotice" role="status" hidden></div>
       <dialog id="oceanLoading" aria-labelledby="loadingTitle" aria-describedby="loadingStep">
         <h2 id="loadingTitle">OCEAN RUSH</h2>
         <div>LOADING... <span id="loadingPercent">0%</span></div>
@@ -181,6 +182,7 @@
               <p><strong>COMBO</strong><span>リングをつなぐと加速！ 虹は得点3倍。3秒間取れないとコンボが切れます。</span></p>
               <p><strong>FISH BOOST / STAR AURA</strong><span>サカナで4秒間加速。星で6秒間加速し、リングの取得半径も2倍に！</span></p>
               <p><strong>CLASSIC</strong><span>空・海・宇宙・街の4コース。壁のすき間を抜けてアイテムを集めよう。</span></p>
+              <p class="pad-help"><strong>GAMEPAD</strong><span>左スティック・十字キーで移動。A / × で決定、B / ○ で戻る。START / OPTIONS で一時停止・再開。L1 / R1 で称号を切り替え。音が出ない場合は、開始前に画面を一度クリックしてください。</span></p>
             </div>
             <button id="howToPlayCloseButton" class="link-button title-howto-close" type="button">CLOSE</button>
           </div>
@@ -379,6 +381,6 @@
     </div>
   </dialog>
   <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
-  <script type="module" src="./script.js?v=2.1.19"></script>
+  <script type="module" src="./script.js?v=2.1.21"></script>
 </body>
 </html>

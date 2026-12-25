@@ -1,6 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
+import { setupGamepad } from "./gamepad.js?v=2.1.21";
 import { setupResultShare } from "./result-share.js?v=2.1.14";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
@@ -3410,6 +3411,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function playSfx(type, combo = 0) {
+    gamepad.vibrate(type);
     if (!state.soundEnabled) {
       return;
     }
@@ -3841,10 +3843,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
   }
 
-  function updateKeyboard(delta) {
-    const horizontal = (keyboard.has("arrowright") || keyboard.has("d") ? 1 : 0)
+  function updateMovement(delta) {
+    const horizontal = gamepad.movement.x || (keyboard.has("arrowright") || keyboard.has("d") ? 1 : 0)
       - (keyboard.has("arrowleft") || keyboard.has("a") ? 1 : 0);
-    const vertical = (keyboard.has("arrowup") || keyboard.has("w") ? 1 : 0)
+    const vertical = gamepad.movement.y || (keyboard.has("arrowup") || keyboard.has("w") ? 1 : 0)
       - (keyboard.has("arrowdown") || keyboard.has("s") ? 1 : 0);
 
     if (!horizontal && !vertical) {
@@ -3867,7 +3869,7 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   function updatePlayer(delta) {
     const cameraRig = getCameraRigConfig();
-    updateKeyboard(delta);
+    updateMovement(delta);
 
     const previousX = player.position.x;
     const previousY = player.position.y;
@@ -4118,6 +4120,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
+    gamepad.poll(now);
     if (state.paused || oceanLoading.open || shareDialog.open) {
       requestAnimationFrame(tick);
       return;
@@ -4138,7 +4141,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     if (oceanView) {
       if (state.running) {
         const dt = Math.min(.25, frame);
-        if (!ocean.countingDown) updateKeyboard(dt);
+        if (!ocean.countingDown) updateMovement(dt);
         const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4);
         state.score = ocean.run.score;
         state.runElapsed = ocean.run.elapsed;
@@ -4965,6 +4968,26 @@ import { createClassicScenery } from "./classic-scenery.js";
     camera.updateProjectionMatrix();
     resizeRenderer(viewport);
     pinSkyMountainsToViewportFloor();
+  });
+
+  const gamepad = setupGamepad({
+    screen() {
+      if (!openingLoading.hidden || oceanLoading.open || gameModeLoadPromise) return null;
+      if (pauseDialog.open) return pendingAction ? "confirm" : "pause";
+      if (shareDialog.open) return "share";
+      if (!howToPlayModal.hidden) return "help";
+      if (!state.running && startModePromise) return null;
+      return state.screen;
+    },
+    pause: pauseRun,
+    back(view) {
+      if (view === "confirm") showPauseMenu();
+      if (view === "pause") closePause(true);
+      if (view === "help") closeHowToPlay();
+      if (view === "share") shareDialog.close();
+      if (view === "music") musicBackButton.click();
+      if (view === "select" || view === "result") openIntro();
+    }
   });
 
   async function startOpening() {
