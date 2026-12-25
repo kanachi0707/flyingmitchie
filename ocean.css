@@ -535,14 +535,14 @@ body[data-screen="intro"] .title-mode-button {
 }
 
 body[data-screen="intro"] .secondary-button,
-button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
+button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton) {
   background: #f0fbffff;
   border: none;
   color: #104273;
   box-shadow: 0 3px 0 #2882af;
 }
 
-button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
+button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -555,13 +555,13 @@ button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, #q
   transition: transform 160ms ease;
 }
 
-button:is(#musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
+button:is(#musicBackButton, #titleButton, #resultTopHomeButton) {
   font-family: "Zen Kaku Gothic New", sans-serif;
   font-size: .88rem;
   letter-spacing: .04em;
 }
 
-:is(#musicBackButton, #titleButton, #resultTopHomeButton, #quitButton)::before {
+:is(#musicBackButton, #titleButton, #resultTopHomeButton)::before {
   content: "";
   flex: none;
   width: 18px;
@@ -608,8 +608,9 @@ body[data-touch-orientation="landscape"][data-screen="music"] #musicBackButton {
 }
 
 /* Keep the focus ring distinct from both the gold and white button faces. */
-body[data-screen="intro"] :is(#soundButton, .title-mode-button, .title-howto-button):focus-visible,
-body[data-screen="intro"][data-menu-input] :is(#soundButton, .title-mode-button, .title-howto-button):focus {
+body :is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, .title-mode-button, .title-howto-button, #pauseDialog button):focus-visible,
+body[data-menu-input] :is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, .title-mode-button, .title-howto-button, #pauseDialog button):focus,
+#pauseDialog button:hover {
   outline: 3px solid #082d58;
   outline-offset: 0;
   box-shadow: 0 0 0 5px #fff, 0 5px 0 4px #14578f;

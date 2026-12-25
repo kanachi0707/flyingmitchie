@@ -29,6 +29,12 @@ body {
   transition: background 500ms ease;
 }
 
+body,
+dialog {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 body[data-screen="running"] {
   touch-action: none;
 }
@@ -663,9 +669,9 @@ body[data-stage="sky"] .intro-screen .title-credit {
 }
 
 body[data-menu-input] :is(button, a):focus {
-  outline: 3px solid #ffda44;
+  outline: 3px solid #082d58;
   outline-offset: -3px;
-  box-shadow: inset 0 0 0 5px #072147, 0 0 16px #ffda4499;
+  box-shadow: inset 0 0 0 5px #fff;
 }
 
 dialog #padNotice {
@@ -1854,11 +1860,6 @@ body[data-screen="running"] #soundButton {
 #pauseDialog :is(#resumeButton, #cancelPauseAction) {
   background: linear-gradient(120deg, #9af1ff, #48c6ff);
   color: #04203e;
-}
-
-#pauseDialog button:is(:hover, :focus-visible) {
-  outline: 2px solid #ffde75;
-  outline-offset: 2px;
 }
 
 body:not([data-rush="true"]) .rush-record {
