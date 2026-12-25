@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
 import { setupGamepad } from "./gamepad.js?v=2.1.24";
-import { setupResultShare } from "./result-share.js?v=2.1.32";
+import { setupResultShare } from "./result-share.js?v=2.1.34";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.1.31";
 import { createOcean, goalLabel } from "./ocean.js?v=2.1.33";

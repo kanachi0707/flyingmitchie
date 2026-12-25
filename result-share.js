@@ -58,8 +58,11 @@ export function setupResultShare(drawBackground) {
   const note = document.querySelector("#shareNote");
   const post = document.querySelector("#shareText");
   const send = document.querySelector("#sendShare");
+  const copyImage = document.querySelector("#copyShareImage");
   const save = document.querySelector("#saveShare");
   const open = document.querySelector("#openShare");
+  const paste = /Mac/i.test(navigator.platform) ? "⌘+V" : "Ctrl+V";
+  const attachHint = "画像を保存してから「Xを開く」で投稿文を開き、画像を添付してください。";
   let file, generation = 0;
 
   function reset() {
@@ -68,8 +71,8 @@ export function setupResultShare(drawBackground) {
     preview.removeAttribute("src");
     save.removeAttribute("href");
     file = null;
-    send.disabled = false;
-    send.hidden = save.hidden = preview.hidden = open.hidden = true;
+    send.disabled = copyImage.disabled = false;
+    copyImage.hidden = send.hidden = save.hidden = preview.hidden = open.hidden = true;
   }
   document.querySelector("#closeShare").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("close",() => { if (!dialog.open) reset(); });
@@ -96,9 +99,17 @@ export function setupResultShare(drawBackground) {
       save.download = file.name;
       preview.hidden = save.hidden = open.hidden = false;
       send.hidden = !(navigator.share && navigator.canShare?.({files:[file],text:post.value}));
-      note.textContent = send.hidden
-        ? "画像を保存してから「Xを開く」で投稿文を開き、画像を添付してください。"
-        : "「画像付きで共有」からXを選んでください。「Xを開く」を使う場合は保存した画像を添付してください。";
+      const desktop = document.body.dataset.deviceMode === "desktop";
+      if (desktop) dialog.querySelector("#shareExtras").append(send);
+      else open.before(send);
+      send.textContent = desktop ? "他のアプリに共有" : "画像付きで共有";
+      copyImage.hidden = !(desktop && navigator.clipboard?.write && window.ClipboardItem);
+      if (!copyImage.hidden) {
+        note.textContent = `「画像をコピー」→「Xを開く」の順に押し、投稿欄に ${paste} で画像を貼り付けてください。本文は自動で入ります。`;
+      } else {
+        note.textContent = desktop || send.hidden ? attachHint
+          : "「画像付きで共有」でXを選択。Xがない場合は、画像を保存して「Xを開く」から添付できます。";
+      }
     } catch (error) {
       if (generation !== id) return;
       console.error(error);
@@ -107,6 +118,20 @@ export function setupResultShare(drawBackground) {
     }
   });
 
+  copyImage.addEventListener("click", async () => {
+    const id = generation;
+    copyImage.disabled = true;
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
+      if (id === generation) {
+        note.textContent = `画像をコピーしました。「Xを開く」を押し、投稿欄に ${paste} で貼り付けてください。`;
+      }
+    } catch {
+      if (id === generation) note.textContent = "画像をコピーできませんでした。" + attachHint;
+    } finally {
+      if (id === generation) copyImage.disabled = false;
+    }
+  });
   send.addEventListener("click",async () => {
     const id = generation;
     send.disabled = true;
@@ -114,7 +139,7 @@ export function setupResultShare(drawBackground) {
       await navigator.share({files:[file],text:post.value});
     } catch (error) {
       if (id === generation && error.name !== "AbortError") {
-        note.textContent = "画像を保存し、「Xを開く」で投稿文を開いて画像を添付してください。";
+        note.textContent = attachHint;
       }
     } finally {
       if (id === generation) send.disabled = false;
