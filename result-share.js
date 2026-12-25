@@ -5,7 +5,7 @@ export function buildPost(title, score, time, rank, url, honors = []) {
   return `${headline}\n${result}\n#フライングみっちー @kanachi0707\n${url}`;
 }
 
-async function captureResult(renderFrame) {
+async function captureResult(drawBackground) {
   await import("./vendor/html2canvas.min.js");
   const card = document.querySelector(".result-card");
   const snapshot = await window.html2canvas(card, {
@@ -21,9 +21,6 @@ async function captureResult(renderFrame) {
   canvas.width = 1200;
   canvas.height = snapshot.height + 290;
   const ctx = canvas.getContext("2d");
-  const frame = renderFrame();
-  const scale = Math.max(canvas.width/frame.width,canvas.height/frame.height);
-  const w = frame.width*scale, h = frame.height*scale;
   const sky = ctx.createLinearGradient(0,0,0,canvas.height);
   // Classic's sky and city use CSS behind a transparent WebGL canvas.
   const city = document.body.dataset.stage === "city";
@@ -32,7 +29,11 @@ async function captureResult(renderFrame) {
   sky.addColorStop(1,city ? "#87415a" : "#2366c5");
   ctx.fillStyle = sky;
   ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(frame,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+  drawBackground(frame => {
+    const scale = Math.max(canvas.width/frame.width,canvas.height/frame.height);
+    const w = frame.width*scale, h = frame.height*scale;
+    ctx.drawImage(frame,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+  });
   const left = (canvas.width-snapshot.width)/2;
   ctx.fillStyle = "#08112980";
   ctx.fillRect(left,190,snapshot.width,snapshot.height);
@@ -51,7 +52,7 @@ async function captureResult(renderFrame) {
   },"image/png"));
 }
 
-export function setupResultShare(renderFrame) {
+export function setupResultShare(drawBackground) {
   const dialog = document.querySelector("#shareDialog");
   const preview = document.querySelector("#sharePreview");
   const note = document.querySelector("#shareNote");
@@ -88,7 +89,7 @@ export function setupResultShare(renderFrame) {
     post.style.height = "auto";
     post.style.height = post.scrollHeight + "px";
     try {
-      const image = await captureResult(renderFrame);
+      const image = await captureResult(drawBackground);
       if (generation !== id || !dialog.open) return;
       file = image;
       preview.src = save.href = URL.createObjectURL(file);

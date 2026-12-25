@@ -2,10 +2,10 @@ import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
 import { setupGamepad } from "./gamepad.js?v=2.1.24";
-import { setupResultShare } from "./result-share.js?v=2.1.14";
+import { setupResultShare } from "./result-share.js?v=2.1.32";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
-import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.22";
+import { createMitchie } from "./mitchie.js?v=2.1.31";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.33";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
 import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
 import { honorsForRun, isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.22";
@@ -4722,11 +4722,19 @@ import { createClassicScenery } from "./classic-scenery.js";
     openIntro();
   });
 
-  const shareDialog = setupResultShare(() => {
-    // WebGL clears its buffer after compositing. Capture a fresh frame on demand.
-    if (state.modeKey === "ocean") ocean.render(renderer,camera.aspect,0,true,state.time,true);
-    else renderer.render(scene,camera);
-    return renderer.domElement;
+  const shareDialog = setupResultShare(copyFrame => {
+    if (state.modeKey !== "ocean") {
+      renderer.render(scene, camera);
+      copyFrame(renderer.domElement);
+      return;
+    }
+    // Capture the daytime demo, then restore the night sky before the browser paints.
+    try {
+      ocean.render(renderer, camera.aspect, 0, true, state.time);
+      copyFrame(renderer.domElement);
+    } finally {
+      ocean.render(renderer, camera.aspect, 0, true, state.time, true);
+    }
   });
 
   bindUiEvent(retryButton, "click", () => {

@@ -1,5 +1,36 @@
 import * as THREE from "./vendor/three.module.js";
 
+// Wrap the asymmetric white marking around the front half of the lathed body.
+function bellyPatch(body, ivory) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.moveTo(256, 430);
+  ctx.bezierCurveTo(373, 430, 400, 209, 586, 230);
+  ctx.bezierCurveTo(593, 231, 595, 233, 592, 239);
+  ctx.bezierCurveTo(553, 321, 598, 407, 768, 430);
+  ctx.lineTo(768, 512);
+  ctx.lineTo(256, 512);
+  ctx.closePath();
+  ctx.fill();
+
+  const patch = body.clone();
+  const { position, uv } = patch.attributes;
+  for (let i = 0; i < position.count; i++) {
+    uv.setY(i, (position.getY(i) + 1.5) / 3.06);
+  }
+  const material = ivory.clone();
+  material.alphaMap = new THREE.CanvasTexture(canvas);
+  material.alphaTest = 0.5;
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -1;
+  material.polygonOffsetUnits = -1;
+  return new THREE.Mesh(patch, material);
+}
+
 // The root stays on the collision plane. Only the inner rig banks and pitches.
 export function createMitchie(scale) {
   const root = new THREE.Group();
@@ -48,7 +79,8 @@ export function createMitchie(scale) {
     [1.23, -0.26], [1.02, 0.38], [0.88, 0.98], [0.56, 1.4], [0, 1.56]
   ].map(([x, y]) => new THREE.Vector2(x, y)));
   const body = shade(new THREE.LatheGeometry(profile.getPoints(32), 32));
-  part(rig, body, plum, [0, 0, 0], [1, 1, 0.8], 0.044);
+  const torso = part(rig, body, plum, [0, 0, 0], [1, 1, 0.8], 0.044);
+  torso.add(bellyPatch(body, ivory));
   const feather = shade(new THREE.SphereGeometry(1, 16, 12));
   // The tuft fans out from the scalp and ends in a broad, gently curved cap.
   const tuftShape = new THREE.Shape();
@@ -65,7 +97,6 @@ export function createMitchie(scale) {
   const tuft = part(rig, shade(tuftGeometry), plum, [-0.3, 1.57, 0.05], [0.14, 0.215, 0.1], 0.034);
   const tail = part(rig, feather, plum, [0, -0.92, 0.89], [0.29, 0.18, 0.28], 0.026);
   tail.rotation.x = -0.45;
-  part(rig, ball, ivory, [0, -0.53, -0.69], [0.93, 0.94, 0.4]);
   part(rig, ball, gold, [0, 0.58, -0.78], [0.21, 0.11, 0.18], 0.018);
 
   const sides = [-1, 1].map(sign => {

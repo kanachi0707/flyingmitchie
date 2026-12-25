@@ -1,12 +1,12 @@
 import * as THREE from "./vendor/three.module.js";
 
-// Horizon, sky, deep water, shallows, sunlight, ambient light, sun height.
+// Horizon, sky, deep water, shallows, key light, ambient light, sun height.
 const skies = [
   [0xffcb91, 0x839ae5, 0x24497c, 0xfb9680, 0xffbb78, 0xffe0d0, .16],
   [0xc1f2ff, 0x209ff8, 0x075ba4, 0x0cdddb, 0xfff4cb, 0xffffff, .39],
   [0xabf9e8, 0x237bcc, 0x065276, 0x22ca9f, 0xfff5cf, 0xcefff4, .32],
   [0xff9c63, 0x743d8d, 0x351655, 0xdb545e, 0xff9951, 0xffb498, .135],
-  [0x383d87, 0x081039, 0x020f29, 0x083679, 0x92cfff, 0x7d93d8, .27]
+  [0x383d87, 0x081039, 0x020f29, 0x083679, 0x92cfff, 0x7d93d8, -.075]
 ].map(([horizon, sky, deep, shallow, sun, ambient, height]) => ({
   horizon:new THREE.Color(horizon), zenith:new THREE.Color(sky),
   deep:new THREE.Color(deep), shallow:new THREE.Color(shallow),
@@ -68,9 +68,13 @@ function createWater(uniforms, compact) {
         uniform sampler2D ripples;
         uniform float clock, travel;
         uniform vec3 bird;
-        uniform vec3 deep, shallow, horizon, sunlight, sunDir;
-        uniform float night;
+        uniform vec3 deep, shallow, horizon, sunColor, moonColor, sunDir, moonDir;
+        uniform float night, sunPower, moonPower;
         varying vec3 world;
+        float glitter(vec3 ray, vec3 direction){
+          float flash = max(0.,dot(ray,direction));
+          return pow(flash,42.)*.52 + pow(flash,245.)*3.4;
+        }
         void main(){
           vec2 p = world.xz - vec2(0.,travel);
           vec3 eye = cameraPosition - world;
@@ -94,8 +98,9 @@ function createWater(uniforms, compact) {
           col = mix(col,mix(shallow,horizon,.58),reflection*.79);
           col += shallow * max(0.,a.z+b.z*.5)*.45;
           col += smoothstep(.36,.53,a.z + b.z*.29 + world.y*.31)*mix(.68,.055,night);
-          float flash = max(0.,dot(reflect(-eye,normal),sunDir));
-          col += sunlight*(pow(flash,42.)*.52 + pow(flash,245.)*3.4);
+          vec3 reflected = reflect(-eye,normal);
+          if(sunPower > 0.) col += sunColor*sunPower*glitter(reflected,sunDir);
+          if(moonPower > 0.) col += moonColor*moonPower*moonPower*glitter(reflected,moonDir);
           col += night*vec3(.02,.72,.93)*smoothstep(.27,.47,c.z+a.z*.18);
           vec2 trail = world.xz - bird.xz;
           col *= 1.-.42*exp(-dot(trail,trail)*.63);
@@ -122,8 +127,8 @@ function createSky(uniforms) {
       varying vec3 ray;
       uniform sampler2D ripples;
       uniform float clock, travel;
-      uniform vec3 horizon, zenith, sunlight, sunDir;
-      uniform float night;
+      uniform vec3 horizon, zenith, sunlight, sunColor, moonColor, sunDir, moonDir;
+      uniform float night, sunPower, moonPower;
       void main(){
         vec3 v = normalize(ray);
         float sun = max(0.,dot(v,sunDir));
@@ -132,7 +137,16 @@ function createSky(uniforms) {
         vec2 uv = v.xz / max(.04,v.y) * .038 + vec2(clock*.001,-travel*.00006);
         float veil = texture2D(ripples,uv).b + .26*texture2D(ripples,uv*2.5).b;
         sky = mix(sky,sunlight,smoothstep(.68,1.04,veil)*mix(.55,.04,night)*smoothstep(.02,.22,v.y));
-        sky += sunlight*(mix(.27,.012,night)*pow(sun,12.) + .65*pow(sun,210.) + 2.*smoothstep(.999,.9994,sun));
+        float aboveSea = smoothstep(-.002,.002,v.y);
+        if(sunPower > 0.){
+          sky += sunColor*sunPower*(.27*pow(sun,12.) + .65*pow(sun,210.) + 2.*smoothstep(.999,.9994,sun)*aboveSea);
+        }
+        if(moonPower > 0.){
+          float moon = max(0.,dot(v,moonDir));
+          sky += moonColor*moonPower*moonPower*(.012*pow(moon,12.) + .65*pow(moon,210.));
+          float disc = smoothstep(.999,.9994,moon)*aboveSea;
+          sky = mix(sky,vec3(.68,.94,1.) + moonColor*.22,disc*moonPower);
+        }
         if(night > .0){
           vec2 cell = v.xy*50.;
           float seed = fract(sin(dot(floor(cell),vec2(41.3,73.1)))*43758.5);
@@ -386,6 +400,8 @@ export function createOceanWorld(scene, compact = false) {
   const uniforms = {
     travel: {value:0}, clock: {value:0}, ripples: {value:makeRipples(compact)},
     bird: {value:new THREE.Vector3()}, sunDir:{value:new THREE.Vector3()}, night:{value:0},
+    moonDir:{value:new THREE.Vector3()}, sunPower:{value:1}, moonPower:{value:0},
+    sunColor:{value:new THREE.Color()}, moonColor:{value:skies[4].sunlight},
     horizon:{value:scene.fog.color}, zenith:{value:new THREE.Color()},
     deep:{value:new THREE.Color()}, shallow:{value:new THREE.Color()},
     sunlight:{value:light.color}
@@ -411,8 +427,17 @@ export function createOceanWorld(scene, compact = false) {
     const night = uniforms.night.value = index === 4 ? 1 : index === 3 ? mix : 0;
     ambient.intensity = 1.8 - night*1.25;
     light.intensity = 2.2 - night*1.45;
-    const height = THREE.MathUtils.lerp(a.height,b.height,mix);
-    uniforms.sunDir.value.set(-.52 + .33*night,height,-1).normalize();
+    // The moon clears the horizon before sunset. Keep both in view in portrait.
+    const sunX = -Math.min(.52, camera.aspect*.44);
+    const moonX = Math.min(.61, camera.aspect*.54);
+    const sunHeight = zone < 3.22 ? THREE.MathUtils.lerp(a.height,b.height,mix)
+      : THREE.MathUtils.lerp(skies[3].height,skies[4].height,THREE.MathUtils.smoothstep(zone,3.22,4.22));
+    const moonHeight = THREE.MathUtils.lerp(-.06,.27,THREE.MathUtils.smoothstep(zone,2.98,4.5));
+    uniforms.sunDir.value.set(sunX,sunHeight,-1).normalize();
+    uniforms.moonDir.value.set(moonX,moonHeight,-1).normalize();
+    uniforms.sunColor.value.copy(index < 3 ? light.color : skies[3].sunlight);
+    uniforms.sunPower.value = THREE.MathUtils.smoothstep(sunHeight,-.05,.045);
+    uniforms.moonPower.value = THREE.MathUtils.smoothstep(moonHeight,-.035,.035)*(.32+.68*night);
     uniforms.travel.value = distance;
     uniforms.clock.value = time;
     uniforms.bird.value.copy(position);
