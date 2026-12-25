@@ -27,6 +27,21 @@ test("touch flight responds faster on both axes without changing forward speed",
   }
 });
 
+test("steering boost improves tracking without changing travel or item timers", () => {
+  for (const touch of [false,true]) {
+    const normal = createOceanRun(touch);
+    const fast = createOceanRun(touch);
+    normal.boost = fast.boost = 2;
+    normal.aura = fast.aura = 3;
+    normal.step(1/60, 8, MID-4, assert.fail);
+    fast.step(1/60, 8, MID-4, assert.fail, 1.8);
+    assert.ok(fast.x > normal.x && fast.y < normal.y);
+    for (const key of ["speed","distance","elapsed","boost","aura","score"]) {
+      assert.equal(fast[key], normal[key]);
+    }
+  }
+});
+
 test("all 10 km of pickups exist before flight and keep their identities on retry", () => {
   const run = createOceanRun();
   const originals = new Set(run.items);

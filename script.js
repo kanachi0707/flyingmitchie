@@ -1,15 +1,15 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
-import { setupGamepad } from "./gamepad.js?v=2.1.21";
+import { setupGamepad } from "./gamepad.js?v=2.1.24";
 import { setupResultShare } from "./result-share.js?v=2.1.14";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
-import { createOcean, goalLabel } from "./ocean.js?v=2.1.19";
+import { createOcean, goalLabel } from "./ocean.js?v=2.1.22";
 import { createOceanResolution } from "./ocean-resolution.js?v=2.1.4";
 import { createOceanSfx } from "./ocean-sfx.js?v=2.1.4";
-import { honorsForRun, isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.16";
-import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.3";
+import { honorsForRun, isMilestone, rankForRun, RING_COUNT } from "./ocean-run.js?v=2.1.22";
+import { createClassicBgm, prepareBgm } from "./classic-bgm.js?v=2.1.11";
 import { createSpaceDebris } from "./space-debris.js";
 import { createClassicScenery } from "./classic-scenery.js";
 
@@ -210,6 +210,9 @@ import { createClassicScenery } from "./classic-scenery.js";
     ocean: { order: "07", title: "OCEAN RUSH", subtitle: "七色セレブレーション (8bit)" }
   };
 
+  const defaultMusicOrder = Object.keys(MUSIC_TRACK_META)
+    .sort((a, b) => Number(MUSIC_TRACK_META[a].order) - Number(MUSIC_TRACK_META[b].order));
+
   const MODES = {
     ocean: { key: "ocean", theme: "sea", speedStart: 32 },
     sky: {
@@ -340,7 +343,6 @@ import { createClassicScenery } from "./classic-scenery.js";
   const quitButton = document.querySelector("#quitButton");
   const cancelPauseAction = document.querySelector("#cancelPauseAction");
   const confirmPauseAction = document.querySelector("#confirmPauseAction");
-  document.querySelector("#oceanGoal").textContent = goalLabel;
   const resultMissLabel = document.querySelector("#resultMissLabel");
   const musicModeButton = document.querySelector("#musicModeButton");
   const howToPlayButton = document.querySelector("#howToPlayButton");
@@ -353,6 +355,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   const musicPlayButton = document.querySelector("#musicPlayButton");
   const musicShuffleButton = document.querySelector("#musicShuffleButton");
   const musicRepeatButton = document.querySelector("#musicRepeatButton");
+  const musicStatus = document.querySelector("#musicStatus");
   const musicBackButton = document.querySelector("#musicBackButton");
   const titleButton = document.querySelector("#titleButton");
   const retryButton = document.querySelector("#retryButton");
@@ -472,6 +475,24 @@ import { createClassicScenery } from "./classic-scenery.js";
   const gateTrimTextures = new Map();
   const gateRingColorTextures = new Map();
   let audioContext;
+  let previousAudioType;
+  let oceanMusicStarted = false;
+
+  function useOceanAudio(enabled) {
+    try {
+      const session = navigator.audioSession;
+      if (!session) return;
+      if (enabled) {
+        previousAudioType ??= session.type;
+        session.type = "ambient";
+      } else if (previousAudioType !== undefined) {
+        session.type = previousAudioType;
+        previousAudioType = undefined;
+      }
+    } catch {
+      // Some browsers expose the experimental API but reject type changes.
+    }
+  }
 
   const settings = loadSettings();
   window.__bundleReadyStage = "state";
@@ -493,6 +514,7 @@ import { createClassicScenery } from "./classic-scenery.js";
     speedProgress: 0,
     targetX: 0,
     targetY: 0.1,
+    steeringScale: 1,
     touchActive: false,
     touchStartClientX: 0,
     touchStartClientY: 0,
@@ -508,13 +530,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     cityTrackKey: settings.cityTrackKey,
     musicTrackKey: "sky",
     musicPreviewPlaying: false,
-    musicShuffle: false,
+    musicOrder: defaultMusicOrder,
     musicAutoPlay: false,
     musicRepeat: false,
     musicRepeatOne: false,
-    musicHistory: [],
-    musicHistoryIndex: -1,
-    musicShuffleBag: [],
     resultOutcome: "failed",
     resultTitle: "",
     resultLead: ""
@@ -797,122 +816,34 @@ import { createClassicScenery } from "./classic-scenery.js";
     return "sky";
   }
 
-  function getPlayableMusicTrackKeys() {
-    return Object.entries(MUSIC_TRACK_META)
-      .filter(([, meta]) => !meta.locked)
-      .map(([key]) => key);
-  }
+  function setMusicShuffle(enabled) {
+    if (!enabled && state.musicOrder === defaultMusicOrder) return;
 
-  function getOrderedPlayableMusicTrackKeys() {
-    return getPlayableMusicTrackKeys().sort((leftKey, rightKey) => {
-      const leftOrder = Number(MUSIC_TRACK_META[leftKey]?.order || 999);
-      const rightOrder = Number(MUSIC_TRACK_META[rightKey]?.order || 999);
-      return leftOrder - rightOrder;
-    });
-  }
-
-  function resetShuffleBag(currentTrackKey = state.musicTrackKey) {
-    state.musicShuffleBag = getPlayableMusicTrackKeys().filter((key) => key !== currentTrackKey);
-  }
-
-  function drawShuffleTrack(currentTrackKey = state.musicTrackKey) {
-    if (state.musicRepeatOne) {
-      return currentTrackKey;
-    }
-
-    if (!state.musicShuffleBag.length) {
-      if (!state.musicRepeat) {
-        return null;
+    let order = defaultMusicOrder;
+    if (enabled) {
+      const current = state.musicPreviewPlaying ? state.musicTrackKey : null;
+      const keys = defaultMusicOrder.filter(key => key !== current && !MUSIC_TRACK_META[key].locked);
+      for (let i = keys.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [keys[i], keys[j]] = [keys[j], keys[i]];
       }
-      resetShuffleBag(currentTrackKey);
-    }
-
-    if (!state.musicShuffleBag.length) {
-      return null;
-    }
-
-    const nextIndex = Math.floor(Math.random() * state.musicShuffleBag.length);
-    const [nextTrackKey] = state.musicShuffleBag.splice(nextIndex, 1);
-    return nextTrackKey ?? null;
-  }
-
-  function getSequentialMusicTrackKeyLegacy(step = 1, anchorTrackKey = state.musicTrackKey) {
-    const orderedTrackKeys = getOrderedPlayableMusicTrackKeys();
-    if (!orderedTrackKeys.length) {
-      return anchorTrackKey;
-    }
-
-    const currentIndex = Math.max(0, orderedTrackKeys.indexOf(anchorTrackKey));
-    const nextIndex = (currentIndex + step + orderedTrackKeys.length) % orderedTrackKeys.length;
-    return orderedTrackKeys[nextIndex];
-  }
-
-  function pushMusicHistory(trackKey) {
-    if (state.musicHistory[state.musicHistoryIndex] === trackKey) {
-      return;
-    }
-
-    state.musicHistory = state.musicHistory.slice(0, state.musicHistoryIndex + 1);
-    state.musicHistory.push(trackKey);
-    state.musicHistoryIndex = state.musicHistory.length - 1;
-  }
-
-  function canPlayPreviousMusicTrack() {
-    if (state.musicShuffle) {
-      return state.musicHistoryIndex > 0;
-    }
-
-    return getSequentialMusicTrackKey(-1, state.musicTrackKey) !== null;
-  }
-
-  function canPlayNextMusicTrack() {
-    if (state.musicAutoPlay) {
-      if (state.musicRepeatOne) {
-        return true;
+      // Even a random draw matching the original order should visibly shuffle.
+      const start = current ? 1 : 0;
+      if (keys.length > 1 && keys.every((key, i) => key === defaultMusicOrder[start + i])) {
+        [keys[0], keys[1]] = [keys[1], keys[0]];
       }
-
-      if (state.musicShuffle) {
-        return state.musicShuffleBag.length > 0 || state.musicRepeat;
-      }
-
-      const orderedTrackKeys = getOrderedPlayableMusicTrackKeys();
-      const currentIndex = orderedTrackKeys.indexOf(state.musicTrackKey);
-      return state.musicRepeat || currentIndex < orderedTrackKeys.length - 1;
+      if (current) keys.unshift(current);
+      order = keys.concat(defaultMusicOrder.filter(key => MUSIC_TRACK_META[key].locked && key !== current));
     }
-
-    if (state.musicShuffle) {
-      return state.musicHistoryIndex < state.musicHistory.length - 1
-        || state.musicShuffleBag.length > 0
-        || state.musicRepeat;
-    }
-
-    return getSequentialMusicTrackKey(1, state.musicTrackKey) !== null;
+    state.musicOrder = order;
+    const buttons = new Map(musicTrackButtons.map(button => [button.dataset.previewTrack, button]));
+    musicTrackGrid.replaceChildren(...order.map(key => buttons.get(key)));
   }
 
-  function getSequentialMusicTrackKey(step = 1, anchorTrackKey = state.musicTrackKey) {
-    const orderedTrackKeys = getOrderedPlayableMusicTrackKeys();
-    if (!orderedTrackKeys.length) {
-      return anchorTrackKey;
-    }
-
-    const currentIndex = Math.max(0, orderedTrackKeys.indexOf(anchorTrackKey));
-    const nextIndex = currentIndex + step;
-
-    if (state.musicRepeat) {
-      return orderedTrackKeys[(nextIndex + orderedTrackKeys.length) % orderedTrackKeys.length];
-    }
-
-    if (nextIndex < 0 || nextIndex >= orderedTrackKeys.length) {
-      return null;
-    }
-
-    return orderedTrackKeys[nextIndex];
-  }
-
-  function getNextAutoTrackKey() {
-    return state.musicShuffle
-      ? drawShuffleTrack(state.musicTrackKey)
-      : getSequentialMusicTrackKey(1, state.musicTrackKey);
+  function adjacentMusicTrack(step) {
+    const keys = state.musicOrder.filter(key => !MUSIC_TRACK_META[key].locked);
+    const next = keys.indexOf(state.musicTrackKey) + step;
+    return state.musicRepeat ? keys[(next + keys.length) % keys.length] : keys[next];
   }
 
   function setMessage(text = "") {
@@ -920,7 +851,8 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function setSoundButtonState() {
-    soundButton.textContent = state.soundEnabled ? "SOUND ON" : "SOUND OFF";
+    soundButton.querySelector("span").textContent = state.soundEnabled ? "SOUND ON" : "SOUND OFF";
+    soundButton.setAttribute("aria-pressed", String(state.soundEnabled));
     soundButton.classList.toggle("is-muted", !state.soundEnabled);
   }
 
@@ -1025,6 +957,8 @@ import { createClassicScenery } from "./classic-scenery.js";
   function syncOceanRepeat() {
     if (state.musicTrackKey !== "ocean" || !state.musicPreviewPlaying || !state.soundEnabled) return;
     if (state.musicRepeatOne) {
+      // Stay on native looping if the player cannot seek back after repeat-one.
+      if (!bgm.seekable.length || bgm.seekable.end(0) < bgm.duration) return;
       unlockGameAudio();
       // The regular player keeps playing until the crossfaded buffer is ready.
       void loopBgm.play(audioContext, SOUNDTRACKS.ocean, bgm.volume, () => {}, bgm);
@@ -1146,28 +1080,33 @@ import { createClassicScenery } from "./classic-scenery.js";
     if (musicTitle) {
       musicTitle.textContent = "Sound Select";
     }
+    const musicPlaying = state.musicPreviewPlaying && state.soundEnabled;
+    if (state.screen === "music") {
+      musicStatus.textContent = !state.soundEnabled ? "MUTED" : musicPlaying ? "PLAYING" : "READY";
+      musicStatus.classList.toggle("is-playing", musicPlaying);
+    }
     if (musicPlayButton) {
-      musicPlayButton.classList.toggle("is-selected", state.musicAutoPlay);
       musicPlayButton.disabled = !state.soundEnabled;
-      musicPlayButton.textContent = "PLAY";
+      musicPlayButton.setAttribute("aria-pressed", String(state.musicAutoPlay && musicPlaying));
     }
     if (musicShuffleButton) {
-      musicShuffleButton.classList.toggle("is-selected", state.musicShuffle);
+      const shuffled = state.musicOrder !== defaultMusicOrder;
+      musicShuffleButton.querySelector("b").textContent = shuffled ? "ON" : "OFF";
       musicShuffleButton.disabled = !state.soundEnabled;
+      musicShuffleButton.setAttribute("aria-pressed", String(shuffled));
     }
     if (musicRepeatButton) {
-      musicRepeatButton.classList.toggle("is-selected", state.musicRepeat || state.musicRepeatOne);
+      musicRepeatButton.querySelector("b").textContent = state.musicRepeatOne ? "ONE" : state.musicRepeat ? "ALL" : "OFF";
       musicRepeatButton.disabled = !state.soundEnabled;
-      musicRepeatButton.textContent = state.musicRepeatOne ? "鬯ｯ・ｯ繝ｻ・ｩ髯具ｽｹ郢晢ｽｻ繝ｻ・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｶ鬯ｮ・ｯ隶抵ｽｭ繝ｻ繝ｻ・ｹ譎｢・ｽ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｻ1" : "鬯ｯ・ｯ繝ｻ・ｩ髯具ｽｹ郢晢ｽｻ繝ｻ・ｽ繝ｻ・ｽ郢晢ｽｻ繝ｻ・ｶ鬯ｮ・ｯ隶抵ｽｭ繝ｻ繝ｻ・ｹ譎｢・ｽ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｽ鬩幢ｽ｢隴趣ｽ｢繝ｻ・ｽ繝ｻ・ｻ驛｢譎｢・ｽ・ｻ郢晢ｽｻ繝ｻ・ｻ";
-    }
-    if (musicRepeatButton) {
-      musicRepeatButton.textContent = state.musicRepeatOne ? "\u21bb1" : "\u21bb";
+      musicRepeatButton.setAttribute("aria-pressed", String(state.musicRepeat || state.musicRepeatOne));
+      musicRepeatButton.title = state.musicRepeatOne ? "1曲リピート" : state.musicRepeat ? "全曲リピート" : "リピート";
+      musicRepeatButton.setAttribute("aria-label", musicRepeatButton.title);
     }
     if (musicPrevButton) {
-      musicPrevButton.disabled = !state.soundEnabled || !canPlayPreviousMusicTrack();
+      musicPrevButton.disabled = !state.soundEnabled || !adjacentMusicTrack(-1);
     }
     if (musicNextButton) {
-      musicNextButton.disabled = !state.soundEnabled || !canPlayNextMusicTrack();
+      musicNextButton.disabled = !state.soundEnabled || !adjacentMusicTrack(1);
     }
 
     modeButtons.forEach((button) => {
@@ -1220,7 +1159,7 @@ import { createClassicScenery } from "./classic-scenery.js";
 
       const isSelected = button.dataset.previewTrack === state.musicTrackKey;
       button.classList.toggle("is-selected", isSelected);
-      button.classList.toggle("is-playing", isSelected && state.musicPreviewPlaying && state.soundEnabled);
+      button.classList.toggle("is-playing", isSelected && musicPlaying);
     });
 
     if (musicStopButton) {
@@ -1230,7 +1169,8 @@ import { createClassicScenery } from "./classic-scenery.js";
     resultTitle.textContent = state.resultTitle;
     resultLead.textContent = state.resultLead;
     if (resultBadge) {
-      resultBadge.textContent = rush ? goalLabel + " FINISH" : state.resultOutcome === "clear" ? "STAGE CLEAR" : "GAME OVER";
+      resultBadge.textContent = rush ? goalLabel + " FINISH"
+        : state.resultOutcome === "clear" ? "STAGE CLEAR" : "GAME OVER";
     }
     resultScore.textContent = rush ? state.score.toLocaleString("en-US") : String(state.score);
     resultBestLabel.textContent = rush ? "Best Score" : "Best";
@@ -3174,12 +3114,12 @@ import { createClassicScenery } from "./classic-scenery.js";
     state.running = false;
     state.screen = "intro";
     state.musicPreviewPlaying = false;
-    state.musicShuffle = false;
+    setMusicShuffle(false);
     state.musicAutoPlay = false;
     state.musicRepeat = false;
     state.musicRepeatOne = false;
-    state.musicShuffleBag = [];
     stopBgmTracks(true);
+    useOceanAudio(false);
     setMessage("");
     resetPreviewScene("sky");
   }
@@ -3190,13 +3130,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     state.screen = "music";
     state.musicTrackKey = trackKey;
     state.musicPreviewPlaying = false;
-    state.musicShuffle = false;
+    setMusicShuffle(false);
     state.musicAutoPlay = false;
     state.musicRepeat = false;
     state.musicRepeatOne = false;
-    state.musicHistory = [];
-    state.musicHistoryIndex = -1;
-    state.musicShuffleBag = [];
     stopBgmTracks(true);
     setMessage("");
     resetPreviewScene(previewModeKeyForMusicTrack(trackKey));
@@ -3207,11 +3144,10 @@ import { createClassicScenery } from "./classic-scenery.js";
     state.running = false;
     state.screen = "select";
     state.musicPreviewPlaying = false;
-    state.musicShuffle = false;
+    setMusicShuffle(false);
     state.musicAutoPlay = false;
     state.musicRepeat = false;
     state.musicRepeatOne = false;
-    state.musicShuffleBag = [];
     stopBgmTracks(true);
     resetPreviewScene(modeKey);
   }
@@ -3371,8 +3307,8 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
 
     const rate = type === "clear" ? 2 ** (Math.min(9, Math.floor(combo/5))/12) : 1;
-    if (state.modeKey === "ocean" && state.running && oceanSfx.play(audioContext,type,rate)) {
-      return true;
+    if (state.modeKey === "ocean" && state.running) {
+      return oceanSfx.play(audioContext,type,rate);
     }
     try {
       track.pause();
@@ -3502,6 +3438,19 @@ import { createClassicScenery } from "./classic-scenery.js";
     stopBgmTracks(false);
     if (!state.soundEnabled) return;
 
+    // Switching from Web Audio to HTML audio at the finish can bypass iOS silent mode.
+    if (modeKey === "ocean") {
+      if (trackType === "main") {
+        oceanMusicStarted = false;
+        await loopBgm.play(audioContext, SOUNDTRACKS.ocean, bgm.volume, () => {}, null, prepared);
+        oceanMusicStarted = loopBgm.position() !== null;
+      } else if (trackType === "clear" && oceanMusicStarted) {
+        const track = {key:"clear", src:clearBgm.src};
+        await loopBgm.play(audioContext, track, clearBgm.volume, () => {});
+      }
+      return;
+    }
+
     if (trackType === "main") {
       const track = SOUNDTRACKS[resolveTrackKeyForMode(modeKey)];
       void loopBgm.play(audioContext, track, bgm.volume, () => {
@@ -3544,13 +3493,9 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
   }
 
-  async function playMusicPreview(trackKey = state.musicTrackKey, options = {}) {
-    const { skipHistory = false } = options;
+  async function playMusicPreview(trackKey = state.musicTrackKey) {
     state.musicTrackKey = trackKey;
     state.musicPreviewPlaying = true;
-    if (!skipHistory) {
-      pushMusicHistory(trackKey);
-    }
     resetPreviewScene(previewModeKeyForMusicTrack(trackKey));
     syncUi();
 
@@ -3591,14 +3536,8 @@ import { createClassicScenery } from "./classic-scenery.js";
 
   async function enableMusicAutoPlay() {
     state.musicAutoPlay = true;
-    if (state.musicShuffle) {
-      resetShuffleBag(state.musicTrackKey);
-    } else {
-      state.musicShuffleBag = [];
-    }
-
     if (!state.musicPreviewPlaying) {
-      await playMusicPreview(state.musicTrackKey || getOrderedPlayableMusicTrackKeys()[0] || "sky");
+      await playMusicPreview();
       return;
     }
 
@@ -3607,11 +3546,11 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function toggleMusicShuffle() {
-    state.musicShuffle = !state.musicShuffle;
-    if (state.musicShuffle) {
-      resetShuffleBag(state.musicTrackKey);
-    } else {
-      state.musicShuffleBag = [];
+    setMusicShuffle(state.musicOrder === defaultMusicOrder);
+    if (!state.musicPreviewPlaying) {
+      state.musicTrackKey = state.musicOrder.find(key => !MUSIC_TRACK_META[key].locked);
+      resetPreviewScene(previewModeKeyForMusicTrack());
+      return;
     }
     syncUi();
   }
@@ -3633,67 +3572,32 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   async function playPreviousMusicPreview() {
-    if (!canPlayPreviousMusicTrack()) {
-      return;
-    }
-
-    if (state.musicShuffle) {
-      state.musicHistoryIndex -= 1;
-      await playMusicPreview(state.musicHistory[state.musicHistoryIndex], { skipHistory: true });
-      return;
-    }
-
-    const previousTrackKey = getSequentialMusicTrackKey(-1, state.musicTrackKey);
-    if (previousTrackKey) {
-      await playMusicPreview(previousTrackKey);
+    const previous = adjacentMusicTrack(-1);
+    if (previous) {
+      state.musicAutoPlay = true;
+      await playMusicPreview(previous);
     }
   }
 
   async function playNextMusicPreview() {
-    if (state.musicAutoPlay) {
-      const nextTrackKey = getNextAutoTrackKey();
-      if (!nextTrackKey) {
-        state.musicAutoPlay = false;
-        state.musicPreviewPlaying = false;
-        stopBgmTracks(false);
-        syncUi();
-        return;
-      }
-      await playMusicPreview(nextTrackKey);
-      return;
-    }
-
-    if (!canPlayNextMusicTrack()) {
-      return;
-    }
-
-    if (state.musicShuffle) {
-      if (state.musicHistoryIndex < state.musicHistory.length - 1) {
-        state.musicHistoryIndex += 1;
-        await playMusicPreview(state.musicHistory[state.musicHistoryIndex], { skipHistory: true });
-        return;
-      }
-
-      const shuffledTrackKey = drawShuffleTrack(state.musicTrackKey);
-      if (shuffledTrackKey) {
-        await playMusicPreview(shuffledTrackKey);
-      }
-      return;
-    }
-
-    const nextTrackKey = getSequentialMusicTrackKey(1, state.musicTrackKey);
-    if (nextTrackKey) {
-      await playMusicPreview(nextTrackKey);
+    const next = adjacentMusicTrack(1);
+    if (next) {
+      state.musicAutoPlay = true;
+      await playMusicPreview(next);
+    } else if (state.musicAutoPlay) {
+      state.musicAutoPlay = false;
+      state.musicPreviewPlaying = false;
+      stopBgmTracks(false);
+      syncUi();
     }
   }
 
   function stopMusicPreview(reset = true) {
     state.musicPreviewPlaying = false;
+    setMusicShuffle(false);
     state.musicAutoPlay = false;
-    state.musicShuffle = false;
     state.musicRepeat = false;
     state.musicRepeatOne = false;
-    state.musicShuffleBag = [];
     stopBgmTracks(reset);
     syncUi();
   }
@@ -3844,21 +3748,26 @@ import { createClassicScenery } from "./classic-scenery.js";
   }
 
   function updateMovement(delta) {
-    const horizontal = gamepad.movement.x || (keyboard.has("arrowright") || keyboard.has("d") ? 1 : 0)
+    const keyX = (keyboard.has("arrowright") || keyboard.has("d") ? 1 : 0)
       - (keyboard.has("arrowleft") || keyboard.has("a") ? 1 : 0);
-    const vertical = gamepad.movement.y || (keyboard.has("arrowup") || keyboard.has("w") ? 1 : 0)
+    const keyY = (keyboard.has("arrowup") || keyboard.has("w") ? 1 : 0)
       - (keyboard.has("arrowdown") || keyboard.has("s") ? 1 : 0);
+    const horizontal = gamepad.movement.x || keyX;
+    const vertical = gamepad.movement.y || keyY;
+    const boost = (keyX || keyY) && keyboard.has(" ") ? 1 : gamepad.movement.boost;
+    state.steeringScale = THREE.MathUtils.damp(state.steeringScale, 1 + .8 * boost, 10, delta);
 
     if (!horizontal && !vertical) {
       return;
     }
 
+    const moveTime = delta * state.steeringScale;
     state.targetX = THREE.MathUtils.clamp(
-      state.targetX + horizontal * delta * 8.5,
+      state.targetX + horizontal * moveTime * 8.5,
       -TRACK_HALF_WIDTH + 0.42,
       TRACK_HALF_WIDTH - 0.42
     );
-    setTargetHeight(state.targetY + vertical * delta * 7.2);
+    setTargetHeight(state.targetY + vertical * moveTime * 7.2);
   }
 
   function setTargetHeight(value) {
@@ -3873,8 +3782,9 @@ import { createClassicScenery } from "./classic-scenery.js";
 
     const previousX = player.position.x;
     const previousY = player.position.y;
-    player.position.x = THREE.MathUtils.lerp(player.position.x, state.targetX, 1 - Math.exp(-delta * 10));
-    player.position.y = THREE.MathUtils.lerp(player.position.y, state.targetY, 1 - Math.exp(-delta * 10));
+    const follow = 1 - Math.exp(-delta * 10 * state.steeringScale);
+    player.position.x = THREE.MathUtils.lerp(player.position.x, state.targetX, follow);
+    player.position.y = THREE.MathUtils.lerp(player.position.y, state.targetY, follow);
     player.position.z = PLAYER_Z;
 
     state.playerVelocityX = (player.position.x - previousX) / Math.max(delta, 0.001);
@@ -4142,7 +4052,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       if (state.running) {
         const dt = Math.min(.25, frame);
         if (!ocean.countingDown) updateMovement(dt);
-        const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4);
+        const finished = ocean.advance(dt, state.targetX / 5.55, state.targetY / 3.4, state.steeringScale);
         state.score = ocean.run.score;
         state.runElapsed = ocean.run.elapsed;
         if (state.runElapsed > 0) rushTime.textContent = formatElapsedTime(state.runElapsed, true);
@@ -4358,7 +4268,7 @@ import { createClassicScenery } from "./classic-scenery.js";
         })
       ]);
     } catch {
-      return null; // Use the existing HTML audio fallback if decoding fails.
+      return null;
     } finally {
       clearTimeout(timer);
     }
@@ -4370,11 +4280,14 @@ import { createClassicScenery } from "./classic-scenery.js";
     }
 
     startModePromise = (async () => {
-      unlockGameAudio();
-      unlockResultBgmTracks();
-      unlockSfxTracks();
-      window.__lastSceneInitError = "";
       const rush = modeKey === "ocean";
+      useOceanAudio(rush && state.soundEnabled);
+      unlockGameAudio();
+      if (!rush) {
+        unlockResultBgmTracks();
+        unlockSfxTracks();
+      }
+      window.__lastSceneInitError = "";
       if (rush) {
         stopBgmTracks(true);
         keyboard.clear();
@@ -4384,6 +4297,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       await requestPortraitLock();
       const ready = await ensureScene({ interactive: true });
       if (!ready) {
+        useOceanAudio(false);
         return false;
       }
 
@@ -4406,15 +4320,15 @@ import { createClassicScenery } from "./classic-scenery.js";
       state.runElapsed = 0;
       state.hitsRemaining = 2;
       state.speedProgress = 0;
-      state.musicShuffle = false;
+      setMusicShuffle(false);
       state.musicAutoPlay = false;
       state.musicRepeat = false;
       state.musicRepeatOne = false;
-      state.musicShuffleBag = [];
       state.nextRingNumber = GATE_COUNT + 1;
       state.speed = mode.speedStart;
       state.targetX = 0;
       state.targetY = modeKey === "ocean" ? 0 : 0.1;
+      state.steeringScale = 1;
       state.touchActive = false;
       state.playerVelocityX = 0;
       state.playerVelocityY = 0;
@@ -4509,6 +4423,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
+    state.steeringScale = 1;
     const viewportPoint = getViewportPoint(clientX, clientY);
     const x = viewportPoint.x / Math.max(viewportPoint.width, 1);
     const y = viewportPoint.y / Math.max(viewportPoint.height, 1);
@@ -4594,6 +4509,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   function pauseRun() {
     if (!state.running || state.paused || (state.modeKey === "ocean" && ocean.finished)) return;
     state.paused = true;
+    state.steeringScale = 1;
     keyboard.clear();
     endTouchDrag();
     resumeHtmlBgm = !bgm.paused;
@@ -4721,6 +4637,9 @@ import { createClassicScenery } from "./classic-scenery.js";
     button.addEventListener("click", () => {
       if (window.__startModeFallback) {
         unlockGameAudio();
+        // Classic starts on a timer, so warm its HTML tracks during the tap.
+        unlockResultBgmTracks();
+        unlockSfxTracks();
         window.__startModeFallback(button.dataset.mode);
         return;
       }
@@ -4744,8 +4663,6 @@ import { createClassicScenery } from "./classic-scenery.js";
   musicTrackButtons.forEach((button) => {
     button.addEventListener("click", () => {
       state.musicAutoPlay = true;
-      state.musicShuffle = false;
-      state.musicShuffleBag = [];
       void playMusicPreview(button.dataset.previewTrack);
     });
   });
@@ -4834,8 +4751,6 @@ import { createClassicScenery } from "./classic-scenery.js";
     syncUi();
 
     if (state.soundEnabled) {
-      unlockResultBgmTracks();
-      unlockSfxTracks();
       const trackType = state.screen === "result"
         ? (state.resultOutcome === "clear" ? "clear" : "failed")
         : "main";
@@ -4861,11 +4776,6 @@ import { createClassicScenery } from "./classic-scenery.js";
   });
 
   window.addEventListener("pointerdown", (event) => {
-    if (state.soundEnabled) {
-      unlockResultBgmTracks();
-      unlockSfxTracks();
-    }
-
     if (event.pointerType !== "touch" && event.pointerType !== "pen") {
       return;
     }
@@ -4883,11 +4793,6 @@ import { createClassicScenery } from "./classic-scenery.js";
   });
 
   window.addEventListener("touchstart", (event) => {
-    if (state.soundEnabled) {
-      unlockResultBgmTracks();
-      unlockSfxTracks();
-    }
-
     const touch = event.touches[0];
     if (!touch || !shouldHandleScreenTouch(event.target, touch.clientX, touch.clientY)) {
       return;
@@ -4916,7 +4821,18 @@ import { createClassicScenery } from "./classic-scenery.js";
   }, { passive: true });
 
   window.addEventListener("keydown", (event) => {
-    if (!openingLoading.hidden || state.paused || oceanLoading.open || shareDialog.open) return;
+    gamepad.handleMenuKey(event);
+    if (event.defaultPrevented) return;
+    if (!openingLoading.hidden || event.isComposing || state.paused || oceanLoading.open || shareDialog.open) return;
+    if (event.key === " " && (state.running || event.repeat)) {
+      event.preventDefault();
+      if (!event.repeat) keyboard.add(" ");
+      return;
+    }
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault();
+      return;
+    }
     if (state.screen === "intro" && howToPlayModal.hidden && !event.target.closest?.("button") && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       void startMode("ocean");
@@ -4946,11 +4862,16 @@ import { createClassicScenery } from "./classic-scenery.js";
       return;
     }
 
-    keyboard.add(event.key.toLowerCase());
+    if (state.running) keyboard.add(event.key.toLowerCase());
   });
 
   window.addEventListener("keyup", (event) => {
     keyboard.delete(event.key.toLowerCase());
+  });
+
+  window.addEventListener("blur", () => {
+    keyboard.clear();
+    state.steeringScale = 1;
   });
 
   window.addEventListener("resize", () => {

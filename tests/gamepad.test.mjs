@@ -22,6 +22,19 @@ test("D-pad overrides the stick and matches keyboard directions", () => {
   assert.equal(pad(0,0,14).direction, "left");
 });
 
+test("L2 and R2 use the deeper trigger without stacking or acting as menu buttons", () => {
+  const buttons = [];
+  buttons[6] = { value: .3 };
+  buttons[7] = { value: .7 };
+  assert.equal(readPad({ axes: [], buttons }).boost, .7);
+  assert.equal(pad(0,0).boost, 0);
+  for (const inputs of [[6], [7], [6,7]]) {
+    const input = pad(0,0,...inputs);
+    assert.equal(input.boost, 1);
+    assert.equal(createPadEvents()(input,0), "");
+  }
+});
+
 test("actions fire once until released and only navigation repeats", () => {
   const events = createPadEvents();
   for (const [index,action] of [[0,"accept"],[1,"back"],[4,"previous"],[5,"next"],[9,"start"]]) {

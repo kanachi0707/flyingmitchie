@@ -2,6 +2,27 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createClassicBgm, prepareBgm } from "../classic-bgm.js";
 
+test("Ocean clear uses the same Web Audio player, with the full track and no HTML fallback", async () => {
+  const track = {key:"clear",src:"data:audio/mpeg;base64,AA=="};
+  const buffer = {duration:97.25};
+  const source = {
+    connect:node=>node, start(){ this.playing=true; }, stop(){ this.playing=false; }, disconnect(){}
+  };
+  const ctx = {
+    state:"running", currentTime:0, decodeAudioData:async()=>buffer,
+    createBufferSource:()=>source,
+    createGain:()=>({gain:{},connect(){},disconnect(){}})
+  };
+  const bgm = createClassicBgm();
+  await bgm.play(ctx,track,.5,assert.fail);
+  assert.equal(source.buffer,buffer);
+  assert.equal(source.loopStart,0);
+  assert.equal(source.loopEnd,buffer.duration);
+  assert.equal(source.playing,true);
+  bgm.stop();
+  assert.equal(source.playing,false);
+});
+
 test("starting a prepared run uses the already decoded loop, without another request", async () => {
   const track = {key:"ocean",src:"data:audio/mpeg;base64,AA=="};
   let decodes = 0;

@@ -3,6 +3,8 @@ const DEAD_ZONE = .18;
 // Standard Gamepad mapping: bottom/right face buttons, shoulders and Start.
 export function readPad(pad) {
   const down = index => !!pad.buttons[index]?.pressed;
+  const trigger = index => pad.buttons[index]?.value ?? Number(down(index));
+  const boost = Math.max(trigger(6), trigger(7));
   let x = Number(down(15)) - Number(down(14));
   let y = Number(down(12)) - Number(down(13));
   if (!x && !y) {
@@ -17,7 +19,7 @@ export function readPad(pad) {
   }
   const direction = Math.max(Math.abs(x), Math.abs(y)) < .45 ? ""
     : Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : (y > 0 ? "up" : "down");
-  return { x, y, direction, accept: down(0), back: down(1), start: down(9),
+  return { x, y, boost, direction, accept: down(0), back: down(1), start: down(9),
     previous: down(4), next: down(5) };
 }
 
@@ -69,9 +71,10 @@ export function setupGamepad({ screen, pause, back }) {
     result: "#retryButton", help: "#howToPlayCloseButton", share: "#closeShare",
     pause: "#resumeButton", confirm: "#cancelPauseAction"
   };
+  const titleOrder = ["soundButton", "oceanButton", "gameModeButton", "musicModeButton", "howToPlayButton"];
   let pad, timer, lastScreen, active = false, waitForRelease = false;
   let events = createPadEvents();
-  const movement = { x: 0, y: 0 };
+  const movement = { x: 0, y: 0, boost: 0 };
   let supported = typeof navigator.getGamepads === "function";
 
   function notify(message) {
@@ -86,12 +89,14 @@ export function setupGamepad({ screen, pause, back }) {
   function release() {
     if (!active) return;
     active = false;
-    movement.x = movement.y = 0;
-    delete document.body.dataset.gamepad;
+    movement.x = movement.y = movement.boost = 0;
   }
-  window.addEventListener("pointerdown", release, true);
+  window.addEventListener("pointerdown", () => {
+    release();
+    delete document.body.dataset.menuInput;
+  }, true);
   window.addEventListener("pointermove", event => {
-    if (event.movementX || event.movementY) release();
+    if (screen() === "running" && (event.movementX || event.movementY)) release();
   }, true);
   window.addEventListener("keydown", release, true);
   window.addEventListener("blur", () => {
@@ -121,8 +126,13 @@ export function setupGamepad({ screen, pause, back }) {
       current = buttons.find(button => button.matches(initial[view])) || buttons[0];
     }
     if (!current) return;
-    // The soundtrack controls overlap the bottom of the City stage button.
-    if (action === "down" && current.dataset.mode === "city") {
+    if (view === "intro") {
+      if (action === "up" || action === "down") {
+        const index = titleOrder.indexOf(current.id) + (action === "down" ? 1 : -1);
+        current = buttons.find(button => button.id === titleOrder[index]) || current;
+      }
+    } else if (action === "down" && current.dataset.mode === "city") {
+      // The soundtrack controls overlap the bottom of the City stage button.
       current = scope.querySelector(".track-option.is-selected") || current;
     } else if (action === "up" && current.hasAttribute("data-city-track")) {
       current = scope.querySelector('[data-mode="city"]');
@@ -134,7 +144,28 @@ export function setupGamepad({ screen, pause, back }) {
     if (action === "accept") current.click();
   }
 
+  function handleMenuKey(event) {
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    const view = screen();
+    if (!view || view === "running") return;
+    if (["Tab", "Enter", " ", "Escape"].includes(event.key)) {
+      document.body.dataset.menuInput = "keyboard";
+      return;
+    }
+    if (!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.key)) return;
+    if (event.target.closest?.("input, textarea, select")) return;
+    event.preventDefault();
+    document.body.dataset.menuInput = "keyboard";
+    navigate(view, event.key.slice(5).toLowerCase(), false);
+  }
+
   function poll(now) {
+    const view = screen();
+    const entering = view !== lastScreen;
+    lastScreen = view;
+    if (entering && view && view !== "running" && !active && document.body.dataset.menuInput) {
+      navigate(view, "", true);
+    }
     if (!supported) return;
     let pads;
     try {
@@ -160,10 +191,7 @@ export function setupGamepad({ screen, pause, back }) {
     pad = pads[pad.index];
     const input = readPad(pad);
     const action = events(input, now);
-    const view = screen();
-    const entering = view !== lastScreen;
-    lastScreen = view;
-    movement.x = movement.y = 0;
+    movement.x = movement.y = movement.boost = 0;
     if (!view || document.hidden || !document.hasFocus()) {
       waitForRelease = true;
       return;
@@ -172,10 +200,10 @@ export function setupGamepad({ screen, pause, back }) {
       if (!input.direction && !input.accept && !input.back && !input.start) waitForRelease = false;
       return;
     }
-    const firstInput = !active && (action || input.x || input.y);
+    const firstInput = !active && (action || input.x || input.y || (view === "running" && input.boost));
     if (firstInput) {
       active = true;
-      document.body.dataset.gamepad = "true";
+      document.body.dataset.menuInput = "gamepad";
     }
     if (!active) return;
     if (view === "running") {
@@ -183,6 +211,7 @@ export function setupGamepad({ screen, pause, back }) {
       else {
         movement.x = input.x;
         movement.y = input.y;
+        movement.boost = input.boost;
       }
     } else if (action || entering || firstInput) {
       navigate(view, action, entering);
@@ -200,5 +229,5 @@ export function setupGamepad({ screen, pause, back }) {
       }).catch(() => {});
     } catch { /* Optional hardware capability. */ }
   }
-  return { poll, movement, vibrate };
+  return { poll, movement, vibrate, handleMenuKey };
 }

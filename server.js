@@ -10,6 +10,7 @@ const mimeTypes = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json",
   ".mp3": "audio/mpeg",
@@ -22,12 +23,31 @@ const mimeTypes = {
   ".ico": "image/x-icon"
 };
 
-function send(res, statusCode, body, contentType) {
+function send(res, statusCode, body, contentType, headers = {}) {
   res.writeHead(statusCode, {
     "Cache-Control": "no-store",
-    "Content-Type": contentType
+    "Content-Type": contentType,
+    ...headers
   });
   res.end(body);
+}
+
+// Media players need byte ranges to resume an MP3 at a nonzero position.
+function sendAudio(req, res, data) {
+  const size = data.length;
+  const headers = { "Accept-Ranges": "bytes", "Content-Length": size };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+  if (req.method !== "GET" || !range || !(range[1] || range[2])) {
+    return send(res, 200, data, mimeTypes[".mp3"], headers);
+  }
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+  if (start > end) {
+    return send(res, 416, "", mimeTypes[".mp3"], { "Content-Range": `bytes */${size}` });
+  }
+  headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+  headers["Content-Length"] = end - start + 1;
+  send(res, 206, data.subarray(start, end + 1), mimeTypes[".mp3"], headers);
 }
 
 function resolvePath(urlPath) {
@@ -73,6 +93,7 @@ const server = http.createServer((req, res) => {
     }
 
     const extension = path.extname(fullPath).toLowerCase();
+    if (extension === ".mp3") return sendAudio(req, res, data);
     send(res, 200, data, mimeTypes[extension] || "application/octet-stream");
   });
 });

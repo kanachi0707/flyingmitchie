@@ -154,28 +154,8 @@ body[data-stage="sky"] .stage-meta em {
 
 body[data-stage="sky"] .music-kicker,
 body[data-stage="sky"] .music-title,
-body[data-stage="sky"] .music-track-order,
-body[data-stage="sky"] .music-track-meta strong {
+body[data-stage="city"] .music-shell .screen-heading > * {
   color: #123d7a;
-}
-
-body[data-stage="sky"] .music-track-grid {
-  background: rgba(234, 248, 255, .84);
-}
-
-body[data-stage="sky"] .music-track-button.is-selected {
-  background: #c6ecff;
-  border-color: #2689c6;
-}
-
-body[data-stage="sky"] .music-track-button.is-playing {
-  background: #104986;
-  color: white;
-  border-color: #83ecff;
-}
-
-body[data-stage="sky"] .music-track-button.is-playing :is(.music-track-order, strong, em) {
-  color: inherit;
 }
 
 body[data-stage="sky"] .title-credit,
@@ -574,8 +554,7 @@ body[data-screen="result"] .play-credit {
   line-height: 1.72;
 }
 
-.title-actions,
-.music-actions {
+.title-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -588,11 +567,6 @@ body[data-screen="result"] .play-credit {
   justify-content: center;
   align-items: center;
   margin-inline: auto;
-}
-
-.music-back-row {
-  display: flex;
-  justify-content: flex-start;
 }
 
 .title-mode-button {
@@ -688,7 +662,7 @@ body[data-stage="sky"] .intro-screen .title-credit {
   letter-spacing: .06em;
 }
 
-body[data-gamepad] :is(button, a):focus {
+body[data-menu-input] :is(button, a):focus {
   outline: 3px solid #ffda44;
   outline-offset: -3px;
   box-shadow: inset 0 0 0 5px #072147, 0 0 16px #ffda4499;
@@ -775,34 +749,6 @@ body[data-device-mode="touch"] .title-version {
   margin: -14px 0 4px;
 }
 
-.music-option-button {
-  min-width: 64px;
-  padding-inline: 0;
-  font-size: 1.15rem;
-  letter-spacing: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.music-option-button svg {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-#musicPlayButton,
-#musicStopButton,
-#musicPrevButton,
-#musicNextButton,
-#musicShuffleButton,
-#musicRepeatButton {
-  min-width: auto;
-  padding: 12px 16px;
-  min-height: 51px;
-}
-
 .music-screen,
 .select-screen {
   width: 100%;
@@ -844,13 +790,16 @@ body[data-device-mode="touch"] .title-version {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: 1fr;
-  background: rgba(4, 18, 44, .8);
-  border: 1px solid var(--line);
-  box-shadow: 0 12px 32px #00183822;
-  backdrop-filter: blur(14px);
+  container-type: inline-size;
+  color: #f0fbff;
+  background: #081e3bf2;
+  border: 3px solid #071633;
+  padding: 4px;
+  box-shadow: inset 0 0 0 2px #44759a, 0 4px #031229;
 }
 
 body[data-screen="music"] .ui-shell {
+  --player-width: min(600px, 100%);
   height: 100%;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 10px;
@@ -859,86 +808,320 @@ body[data-screen="music"] .ui-shell {
 .music-screen {
   min-height: 0;
   overflow-y: auto;
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  padding-bottom: 10px;
 }
 
-.music-shell {
+.music-screen .music-shell {
+  width: var(--player-width);
+  justify-self: center;
   min-height: 0;
-  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(10px, 1.7dvh, 16px);
   align-content: start;
+  container-type: inline-size;
 }
 
-@media (min-width: 721px) {
-  body:not([data-touch-orientation="landscape"]) .music-shell {
-    grid-template-columns: 1fr auto;
+body:not([data-screen="music"]) #musicBackButton {
+  display: none;
+}
+
+body[data-screen="music"] .hud-bar {
+  justify-self: center;
+  width: var(--player-width);
+}
+
+@media (max-width: 720px) {
+  body[data-screen="music"] .ui-shell {
+    --player-width: min(600px, max(min(288px, 100%), 94%));
   }
-  .music-shell :is(.screen-heading, .music-track-grid) {
-    grid-column: 1 / -1;
-  }
+}
+
+body[data-screen="music"] .utility-bar {
+  gap: 12px;
+  justify-content: end;
+}
+
+.music-shell .screen-heading {
+  grid-template-columns: auto 1fr auto;
+  gap: 3px 12px;
+  align-items: center;
+}
+
+.music-note {
+  width: 40px;
+  height: 40px;
+  grid-row: 1 / 3;
+}
+
+#musicStatus {
+  grid-area: 1 / 3 / 3 / 4;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #071e3b;
+  color: #cae4fc;
+  box-shadow: 0 3px #23517c;
+  font: 800 13px/1 "Orbitron", "Segoe UI", sans-serif;
+  letter-spacing: .07em;
+}
+
+#musicStatus::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+
+#musicStatus.is-playing {
+  color: #60ffad;
+}
+
+#musicStatus.is-playing::before {
+  box-shadow: 0 0 9px #3effa7;
+}
+
+.music-actions {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1.15fr 1.15fr 1fr 1.35fr;
+  gap: 6px;
+  background: #061b39;
+  padding: 7px;
+  box-shadow: inset 0 3px #35648b, 0 4px #031229;
+}
+
+.music-actions button {
+  --face: #daf5ff;
+  --edge: #5399c2;
+  --ink: #08264c;
+  --depth: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: clamp(48px, 7dvh, 56px);
+  padding: 0 0 var(--depth);
+  cursor: pointer;
+  font: 800 11px/1 "Orbitron", "Segoe UI", sans-serif;
+  letter-spacing: .06em;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: inset 0 3px #ffffff85, inset 0 calc(-1 * var(--depth)) var(--edge);
+  clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+}
+
+.music-actions svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.music-actions .music-switch {
+  --face: #234877;
+  --ink: #e1f2ff;
+  --edge: #102e54;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  gap: 3px 5px;
+  font-size: 10px;
+}
+
+.music-switch svg {
+  width: 16px;
+  height: 16px;
+}
+
+.music-switch b {
+  grid-column: 1 / -1;
+  padding: 2px 6px;
+  color: #cadbee;
+  background: #081c3b;
+  font-size: 12px;
+  letter-spacing: .12em;
+}
+
+.music-actions button:where(#musicPlayButton) {
+  --face: #ffda52;
+  --edge: #d68b14;
+  --ink: #44260b;
+}
+
+.music-actions button:where(#musicStopButton) {
+  --face: #ff9585;
+  --edge: #c74751;
+  --ink: #4a1127;
+}
+
+.music-actions button[aria-pressed="true"] {
+  --face: #63ffad;
+  --edge: #1baf83;
+  --ink: #00362f;
+  --depth: 2px;
+}
+
+.music-switch:enabled[aria-pressed="true"] b {
+  color: #87ffc4;
+  background: #00362f;
+}
+
+.music-actions button:disabled {
+  --face: #43546c;
+  --edge: #2a384f;
+  --ink: #bac7d6;
+  --depth: 2px;
+  cursor: not-allowed;
+}
+
+.music-actions button:enabled:hover {
+  filter: brightness(1.12);
+}
+
+.music-actions button:enabled:active {
+  --depth: 0px;
+}
+
+.music-actions button:focus-visible,
+body[data-menu-input] .music-actions button:focus {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px #0a2650;
+}
+
+@container (max-width: 540px) {
   .music-actions {
-    display: grid;
-    grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr 1.6fr;
-    gap: 8px;
+    padding: 6px 5px;
+    gap: 4px;
+    grid-template-columns: 1.25fr 1fr 1fr 1fr 1fr 1.25fr;
   }
-  .music-actions .secondary-button {
-    background: rgba(4, 18, 44, .76);
+
+  .music-actions .music-switch {
+    grid-template-columns: auto;
   }
-  body[data-stage="sky"] .music-actions .secondary-button {
-    background: rgba(234, 248, 255, .82);
+
+  .music-actions .music-switch span {
+    display: none;
+  }
+
+  .music-actions button {
+    height: 48px;
+    font-size: clamp(9px, 3cqw, 11px);
+    letter-spacing: 0;
+    gap: 3px;
+  }
+
+  .music-actions svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .music-switch b {
+    padding: 2px 4px;
+    font-size: clamp(11px, 3.3cqw, 12px);
+    letter-spacing: 0;
+  }
+
+  .music-shell .screen-heading {
+    column-gap: 7px;
+  }
+
+  .music-note {
+    width: 30px;
+    height: 30px;
+  }
+
+  #musicStatus {
+    font-size: 11px;
+    gap: 5px;
+    padding: 7px;
   }
 }
 
 .music-track-button {
   appearance: none;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   border: 0;
-  border-inline-start: 4px solid transparent;
+  border-radius: 0;
   background: transparent;
-  color: var(--text);
-  min-height: clamp(40px, 8dvh, 66px);
-  padding: 6px 18px;
+  color: inherit;
+  min-height: clamp(40px, 6.8dvh, 54px);
+  padding: 6px 12px;
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) 19px;
+  grid-template-columns: 2rem minmax(0, 1fr) 19px;
   align-items: center;
   gap: 12px;
   text-align: left;
   cursor: pointer;
   font: inherit;
-  box-shadow: inset 0 -1px var(--line);
-  transition: border-color 180ms ease, background-color 180ms ease;
+  box-shadow: inset 0 -1px #acdfff22;
+  transition: background-color 180ms ease;
 }
 
-.music-track-button:hover,
 .music-track-button:focus-visible {
   background: rgba(77, 181, 255, .16);
-  border-color: #3dc2ff;
 }
 
 .music-track-button.is-selected {
-  border-color: var(--accent);
-  background: rgba(67, 173, 255, .23);
+  background: #155795;
 }
 
 .music-track-button.is-locked {
-  border-color: rgba(255, 255, 255, 0.1);
   background: linear-gradient(180deg, rgba(108, 116, 132, 0.16), rgba(6, 12, 28, 0.26));
 }
 
-.music-track-button.is-locked:hover,
-.music-track-button.is-locked:focus-visible {
-  border-color: rgba(255, 255, 255, 0.18);
+@media (hover: hover) {
+  .music-track-button:enabled:not(.is-locked, .is-playing):hover {
+    background-color: #19649a;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .music-track-button:enabled:not(.is-locked):hover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(110deg, transparent 33%, #c7f8ff44 47%, #ffffff66 50%, transparent 67%);
+    animation: music-shine 620ms ease-out forwards;
+  }
+}
+
+@keyframes music-shine {
+  from { transform: translateX(-75%); }
+  to { transform: translateX(75%); }
 }
 
 .music-track-button.is-playing {
-  background: #12588a;
-  border-color: #83ecff;
+  background: linear-gradient(#fff49a 3px, #ffdb58 3px calc(100% - 4px), #e9a133 0);
+  color: #402b08;
+}
+
+.music-track-button.is-playing :is(.music-track-order, em) {
+  color: inherit;
 }
 
 .music-track-button.is-playing::after {
   content: "";
   width: 19px;
   height: 18px;
-  background: linear-gradient(#83ecff 0 0) left center / 3px 55%,
-              linear-gradient(#83ecff 0 0) center / 3px 100%,
-              linear-gradient(#83ecff 0 0) right center / 3px 70%;
+  background: linear-gradient(currentColor 0 0) left center / 3px 55%,
+              linear-gradient(currentColor 0 0) center / 3px 100%,
+              linear-gradient(currentColor 0 0) right center / 3px 70%;
   background-repeat: no-repeat;
   animation: music-pulse .72s ease-in-out alternate infinite;
 }
@@ -946,25 +1129,25 @@ body[data-screen="music"] .ui-shell {
 .music-track-order {
   font-family: "Orbitron", "Segoe UI", sans-serif;
   font-size: 0.8rem;
-  letter-spacing: 0.24em;
-  color: var(--accent);
+  letter-spacing: .12em;
+  color: #7dedff;
 }
 
 .music-track-meta {
   display: grid;
-  grid-template-columns: 34% minmax(0, 1fr);
+  grid-template-columns: 41% minmax(0, 1fr);
   align-items: baseline;
   white-space: nowrap;
 }
 
 .music-track-meta strong {
-  font-size: clamp(.95rem, 2.1vw, 1.15rem);
+  font-size: 1rem;
   font-weight: 800;
 }
 
 .music-track-meta em {
   font-style: normal;
-  color: var(--muted);
+  color: #c7e4ff;
 }
 
 .music-track-status {
@@ -1533,25 +1716,6 @@ body[data-stage] .result-screen .result-card .result-badge {
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-#musicPlayButton.is-selected,
-#musicShuffleButton.is-selected,
-#musicRepeatButton.is-selected {
-  background: rgba(121, 229, 255, 0.24);
-  border-color: rgba(121, 229, 255, 0.6);
-  box-shadow: 0 0 18px rgba(121, 229, 255, 0.22);
-}
-
-body[data-stage="sky"] #musicPlayButton.is-selected,
-body[data-stage="sky"] #musicShuffleButton.is-selected,
-body[data-stage="sky"] #musicRepeatButton.is-selected {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(165, 219, 255, 0.8));
-  border-color: rgba(18, 61, 122, 0.42);
-  box-shadow:
-    0 0 0 2px rgba(18, 61, 122, 0.12),
-    0 18px 34px rgba(18, 61, 122, 0.22);
-  color: #123d7a;
-}
-
 .utility-button:hover,
 .link-button:hover,
 .primary-button:hover,
@@ -1858,24 +2022,9 @@ body[data-touch-orientation="landscape"] .city-track-panel {
   justify-self: stretch;
 }
 
-body[data-touch-orientation="landscape"] .title-actions,
-body[data-touch-orientation="landscape"] .music-actions {
+body[data-touch-orientation="landscape"] .title-actions {
   flex-direction: column;
   align-items: stretch;
-}
-
-body[data-touch-orientation="landscape"] .music-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-areas:
-    "prev play next"
-    "repeat stop shuffle";
-  gap: 8px;
-  width: 100%;
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(6, 12, 28, 0.22);
-  backdrop-filter: blur(12px);
 }
 
 body[data-touch-orientation="landscape"] .title-mode-button,
@@ -1884,48 +2033,6 @@ body[data-touch-orientation="landscape"] .link-button,
 body[data-touch-orientation="landscape"] .primary-button,
 body[data-touch-orientation="landscape"] .secondary-button {
   width: 100%;
-}
-
-body[data-touch-orientation="landscape"] .music-actions .secondary-button {
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  padding: 8px 10px;
-  font-size: 0.86rem;
-  line-height: 1;
-}
-
-body[data-touch-orientation="landscape"] .music-actions .music-option-button {
-  font-size: 0.92rem;
-}
-
-body[data-touch-orientation="landscape"] .music-actions .music-option-button svg {
-  width: 16px;
-  height: 16px;
-}
-
-body[data-touch-orientation="landscape"] #musicPlayButton {
-  grid-area: play;
-}
-
-body[data-touch-orientation="landscape"] #musicPrevButton {
-  grid-area: prev;
-}
-
-body[data-touch-orientation="landscape"] #musicNextButton {
-  grid-area: next;
-}
-
-body[data-touch-orientation="landscape"] #musicShuffleButton {
-  grid-area: shuffle;
-}
-
-body[data-touch-orientation="landscape"] #musicRepeatButton {
-  grid-area: repeat;
-}
-
-body[data-touch-orientation="landscape"] #musicStopButton {
-  grid-area: stop;
 }
 
 body[data-touch-orientation="landscape"] .result-actions {
@@ -1941,8 +2048,6 @@ body[data-touch-orientation="landscape"] .utility-bar {
 
 body[data-touch-orientation="landscape"][data-screen="select"] #soundButton,
 body[data-touch-orientation="landscape"][data-screen="select"] #titleButton,
-body[data-touch-orientation="landscape"][data-screen="music"] #soundButton,
-body[data-touch-orientation="landscape"][data-screen="music"] #musicBackButton,
 body[data-touch-orientation="landscape"][data-screen="result"] #resultTopHomeButton {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + 16px);
@@ -1966,19 +2071,11 @@ body[data-touch-orientation="landscape"][data-screen="select"] #titleButton {
   right: 16px;
 }
 
-body[data-touch-orientation="landscape"][data-screen="music"] #musicBackButton {
-  right: 16px;
-}
-
 body[data-touch-orientation="landscape"][data-screen="result"] #resultTopHomeButton {
   right: 16px;
 }
 
 body[data-touch-orientation="landscape"][data-screen="select"] #soundButton {
-  right: 128px;
-}
-
-body[data-touch-orientation="landscape"][data-screen="music"] #soundButton {
   right: 128px;
 }
 
@@ -2100,28 +2197,13 @@ body[data-touch-orientation="landscape"] .stage-option-card .track-option {
     justify-self: stretch;
   }
 
-  .title-actions,
-  .music-actions {
+  .title-actions {
     flex-direction: column;
     align-items: stretch;
   }
 
   .title-actions {
     gap: 8px;
-  }
-
-  .music-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-areas:
-      "prev play next"
-      "repeat stop shuffle";
-    gap: 8px;
-    width: 100%;
-    padding: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(6, 12, 28, 0.22);
-    backdrop-filter: blur(12px);
   }
 
   .title-mode-button,
@@ -2169,48 +2251,6 @@ body[data-touch-orientation="landscape"] .stage-option-card .track-option {
     width: 100%;
   }
 
-  .music-actions .secondary-button {
-    width: 100%;
-    min-width: 0;
-    min-height: 34px;
-    padding: 8px 10px;
-    font-size: 0.86rem;
-    line-height: 1;
-  }
-
-  .music-actions .music-option-button {
-    font-size: 0.92rem;
-  }
-
-  .music-actions .music-option-button svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  #musicPrevButton {
-    grid-area: prev;
-  }
-
-  #musicPlayButton {
-    grid-area: play;
-  }
-
-  #musicNextButton {
-    grid-area: next;
-  }
-
-  #musicShuffleButton {
-    grid-area: shuffle;
-  }
-
-  #musicRepeatButton {
-    grid-area: repeat;
-  }
-
-  #musicStopButton {
-    grid-area: stop;
-  }
-
   .utility-bar {
     width: 100%;
     justify-content: space-between;
@@ -2219,8 +2259,6 @@ body[data-touch-orientation="landscape"] .stage-option-card .track-option {
 
   body[data-screen="select"] #soundButton,
   body[data-screen="select"] #titleButton,
-  body[data-screen="music"] #soundButton,
-  body[data-screen="music"] #musicBackButton,
   body[data-screen="result"] #soundButton,
   body[data-screen="result"] #homeButton {
     position: fixed;
@@ -2238,19 +2276,11 @@ body[data-touch-orientation="landscape"] .stage-option-card .track-option {
     right: 16px;
   }
 
-  body[data-screen="music"] #musicBackButton {
-    right: 16px;
-  }
-
   body[data-screen="result"] #resultTopHomeButton {
     right: 16px;
   }
 
   body[data-screen="select"] #soundButton {
-    right: 128px;
-  }
-
-  body[data-screen="music"] #soundButton {
     right: 128px;
   }
 
@@ -2325,28 +2355,25 @@ body[data-touch-orientation="landscape"] .stage-option-card .track-option {
   }
 }
 
-.music-track-grid {
-  container-type: inline-size;
-}
-
 @media (max-width: 365px) {
-  .music-shell .screen-heading {
+  .select-shell .screen-heading {
     padding-top: 26px;
   }
 
-  .music-shell {
+  .music-shell, .select-shell {
     gap: 9px;
   }
 
-  .music-actions .secondary-button[id] {
-    min-height: 40px;
-    padding-block: 8px;
+  .select-screen {
+    min-height: 0;
+    overflow-y: auto;
   }
+
 }
 
-@container (max-width: 680px) {
+@container (max-width: 555px) {
   .music-track-button {
-    min-height: clamp(38px, 7dvh, 54px);
+    min-height: clamp(38px, 6.6dvh, 48px);
     grid-template-columns: 7% minmax(0, 1fr);
     gap: 2cqw;
     padding: 5px 2cqw;

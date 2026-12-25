@@ -115,7 +115,7 @@ export function createOceanRun(touch = false) {
     run.aura = Math.max(0, run.aura - dt);
     if (run.remaining < 1e-8) run.combo = 0;
   }
-  function step(dt, targetX, targetY, collect) {
+  function step(dt, targetX, targetY, collect, steeringScale = 1) {
     if (dt <= 0 || run.distance >= GOAL_DISTANCE) return;
     const pace = START_SPEED + Math.min(34, run.combo * 1.8)
       + (run.boost > 0 ? 22 : 0) + (run.aura > 0 ? 12 : 0);
@@ -125,7 +125,7 @@ export function createOceanRun(touch = false) {
     run.distance = Math.min(GOAL_DISTANCE, start + run.speed * dt);
     const travel = run.distance - start;
     if (run.distance === GOAL_DISTANCE) dt = travel / run.speed;
-    const follow = 1 - Math.exp(-dt * response);
+    const follow = 1 - Math.exp(-dt * response * steeringScale);
     const dx = (targetX - run.x) * follow;
     const dy = (targetY - run.y) * follow;
     run.elapsed += dt;

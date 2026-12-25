@@ -28,6 +28,8 @@ export async function prepareBgm(ctx, track, signal) {
   signal.throwIfAborted();
   const buffer = await ctx.decodeAudioData(bytes);
   signal.throwIfAborted();
+  // Result music loops in full, without the stage tracks' crossfade.
+  if (track.key === "clear") return {buffer, bounds:{loopStart:0, loopEnd:buffer.duration}};
   return {buffer, bounds:prepareClassicLoop(buffer,track.key)};
 }
 

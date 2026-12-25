@@ -534,11 +534,86 @@ body[data-screen="intro"] .title-mode-button {
   font-weight: 800;
 }
 
-body[data-screen="intro"] .secondary-button {
+body[data-screen="intro"] .secondary-button,
+button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
   background: #f0fbffff;
   border: none;
   color: #104273;
   box-shadow: 0 3px 0 #2882af;
+}
+
+button:is(#soundButton, #musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 11px;
+  font: 800 .8rem/1.2 "Orbitron", "Segoe UI", sans-serif;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  padding: 10px 14px;
+  transition: transform 160ms ease;
+}
+
+button:is(#musicBackButton, #titleButton, #resultTopHomeButton, #quitButton) {
+  font-family: "Zen Kaku Gothic New", sans-serif;
+  font-size: .88rem;
+  letter-spacing: .04em;
+}
+
+:is(#musicBackButton, #titleButton, #resultTopHomeButton, #quitButton)::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 11 12 2l10 9-1.5 1.6L19 11.3V21h-5v-7h-4v7H5v-9.7l-1.5 1.3Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+#soundButton.is-muted {
+  background: #163e65;
+  color: #ecfaff;
+  box-shadow: 0 3px 0 #082647;
+  opacity: 1;
+}
+
+#soundButton:not(.is-muted) .sound-cross,
+#soundButton.is-muted .sound-waves {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  body:is([data-screen="select"], [data-screen="music"]) :is(#soundButton, #titleButton, #musicBackButton) {
+    gap: 4px;
+    font-size: .67rem;
+    padding: 7px 8px;
+  }
+  body:is([data-screen="select"], [data-screen="music"]) :is(#titleButton, #musicBackButton) {
+    letter-spacing: 0;
+    padding-inline: 5px;
+  }
+  body:is([data-screen="select"], [data-screen="music"]) #soundButton svg,
+  :is(#titleButton, #musicBackButton)::before {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+body[data-touch-orientation="landscape"][data-screen="select"] #titleButton,
+body[data-touch-orientation="landscape"][data-screen="music"] #musicBackButton {
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+/* Keep the focus ring distinct from both the gold and white button faces. */
+body[data-screen="intro"] :is(#soundButton, .title-mode-button, .title-howto-button):focus-visible,
+body[data-screen="intro"][data-menu-input] :is(#soundButton, .title-mode-button, .title-howto-button):focus {
+  outline: 3px solid #082d58;
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px #fff, 0 5px 0 4px #14578f;
+  transition: transform 160ms ease;
 }
 
 body[data-screen="intro"] .title-howto-button {

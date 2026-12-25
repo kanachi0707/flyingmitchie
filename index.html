@@ -53,8 +53,8 @@
     href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Space+Grotesk:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap"
     id="titleFonts" rel="stylesheet" media="print"
   >
-  <link rel="stylesheet" href="./style.css?v=2.1.21">
-  <link rel="stylesheet" href="./ocean.css?v=2.1.19">
+  <link rel="stylesheet" href="./style.css?v=2.1.28">
+  <link rel="stylesheet" href="./ocean.css?v=2.1.25">
   <link rel="stylesheet" href="./result-share.css?v=2.1.11">
 </head>
 <body data-stage="sky" data-screen="intro">
@@ -156,7 +156,15 @@
           <span class="hud-label">Time</span>
           <strong id="timeValue" class="time-value">00:00:00</strong>
         </div>
-        <button id="soundButton" class="utility-button" type="button">SOUND ON</button>
+        <button id="soundButton" class="utility-button" type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/>
+            <path class="sound-waves" d="M16 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>
+            <path class="sound-cross" d="m16 9 6 6m0-6-6 6"/>
+          </svg>
+          <span>SOUND ON</span>
+        </button>
+        <button id="musicBackButton" class="utility-button" type="button">タイトルに戻る</button>
         <button id="resultTopHomeButton" class="utility-button" type="button" hidden>タイトルに戻る</button>
       </div>
     </header>
@@ -178,10 +186,11 @@
           <div class="title-howto-panel" role="dialog" aria-modal="true" aria-labelledby="howToPlayTitle">
             <p id="howToPlayTitle" class="title-howto-kicker">How to play</p>
             <div class="title-howto-grid">
-              <p><strong>OCEAN RUSH</strong><span>海上を<span id="oceanGoal"></span>飛んでゴール！ マウス・方向キー・ドラッグで上下左右に移動。</span></p>
-              <p><strong>COMBO</strong><span>リングをつなぐと加速！ 虹は得点3倍。3秒間取れないとコンボが切れます。</span></p>
-              <p><strong>FISH BOOST / STAR AURA</strong><span>サカナで4秒間加速。星で6秒間加速し、リングの取得半径も2倍に！</span></p>
+              <p><strong>OCEAN RUSH</strong><span>海の上を飛んでゴールを目指そう！ マウス・方向キー・ドラッグで上下左右に移動。</span></p>
+              <p><strong>COMBO</strong><span>リングを続けて取ると加速！ 虹のリングは得点3倍。しばらく取れないとコンボが切れます。</span></p>
+              <p><strong>FISH BOOST / STAR AURA</strong><span>サカナを取ると一時的に加速！ 星を取ると加速に加えて、少し離れたリングも取れるようになります。</span></p>
               <p><strong>CLASSIC</strong><span>空・海・宇宙・街の4コース。壁のすき間を抜けてアイテムを集めよう。</span></p>
+              <p class="pad-help"><strong>移動ブースト</strong><span>方向キー・WASDで移動中はスペースキー、ゲームパッドではL2またはR2を押すと、上下左右に素早く移動できます。</span></p>
               <p class="pad-help"><strong>GAMEPAD</strong><span>左スティック・十字キーで移動。A / × で決定、B / ○ で戻る。START / OPTIONS で一時停止・再開。L1 / R1 で称号を切り替え。音が出ない場合は、開始前に画面を一度クリックしてください。</span></p>
             </div>
             <button id="howToPlayCloseButton" class="link-button title-howto-close" type="button">CLOSE</button>
@@ -198,28 +207,38 @@
     <section id="musicScreen" class="screen music-screen" aria-label="Music mode" hidden>
       <div class="music-shell">
         <div class="screen-heading">
-        <p class="music-kicker">MUSIC MODE</p>
-        <h2 class="music-title">Sound Select</h2>
+          <svg class="music-note" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#082242" d="M3 2h7V1h5v12h-1v1h-1v1H9v-1H8v-4h1V9h2V6H7v8H6v1H5v1H1v-1H0v-4h1v-1h2Z"/>
+            <path fill="#ffd545" d="M4 3h6V2h4v10h-1v1h-3v-1H9v-1h1v-1h2V5H9v1H6v7H5v1H2v-1H1v-1h1v-1h2Z"/>
+            <path fill="#fff8af" d="M4 3h6v1H4zM10 2h4v1h-4zM2 11h2v1H2zM10 10h2v1h-2z"/>
+          </svg>
+          <p class="music-kicker">MUSIC MODE</p>
+          <h2 class="music-title">Sound Select</h2>
+          <output id="musicStatus">READY</output>
         </div>
         <div class="music-track-grid" role="group" aria-label="Music track selection"></div>
 
-        <div class="music-actions">
-          <button id="musicPrevButton" class="secondary-button" type="button">&lt;&lt;</button>
-          <button id="musicPlayButton" class="secondary-button" type="button">PLAY</button>
-          <button id="musicNextButton" class="secondary-button" type="button">&gt;&gt;</button>
-          <button id="musicShuffleButton" class="secondary-button music-option-button" type="button" aria-label="Shuffle" title="Shuffle">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M4 7h5l7 10h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M17 5l3 2-3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M4 17h5l2-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M17 15l3 2-3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+        <div class="music-actions" role="group" aria-label="再生操作">
+          <button id="musicRepeatButton" class="music-switch" type="button" aria-label="リピート" title="リピート">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7V4h1V3h8V0h1v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-2V5H3v2ZM15 9v3h-1v1H6v3H5v-1H4v-1H3v-1H2v-1H1v-1h1v-1h1V9h1V8h2v3h7V9Z"/></svg>
+            <span>REPEAT</span><b aria-hidden="true">OFF</b>
           </button>
-          <button id="musicRepeatButton" class="secondary-button music-option-button" type="button" aria-label="Repeat" title="Repeat">↻</button>
-          <button id="musicStopButton" class="secondary-button" type="button">STOP</button>
-        </div>
-        <div class="music-back-row">
-          <button id="musicBackButton" class="link-button" type="button">タイトルに戻る</button>
+          <button id="musicPrevButton" type="button" aria-label="前の曲" title="前の曲">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2h3v12H1zM14 2h-2v1h-1v1H9v1H8v1H6v1H5v2h1v1h2v1h1v1h2v1h1v1h2Z"/></svg><span>PREV</span>
+          </button>
+          <button id="musicPlayButton" type="button" aria-label="再生" title="再生">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h2v1h1v1h2v1h1v1h2v1h1v1h2v2h-2v1h-1v1H9v1H8v1H6v1H5v1H3Z"/></svg><span>PLAY</span>
+          </button>
+          <button id="musicStopButton" type="button" aria-label="停止" title="停止">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v12H2z"/></svg><span>STOP</span>
+          </button>
+          <button id="musicNextButton" type="button" aria-label="次の曲" title="次の曲">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path transform="translate(16 0) scale(-1 1)" d="M1 2h3v12H1zM14 2h-2v1h-1v1H9v1H8v1H6v1H5v2h1v1h2v1h1v1h2v1h1v1h2Z"/></svg><span>NEXT</span>
+          </button>
+          <button id="musicShuffleButton" class="music-switch" type="button" aria-label="シャッフル" title="シャッフル">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M0 3h5v1h1v1h1v1h1v1h1v2h1v1h1v1h2V9h1v1h1v1h1v2h-1v1h-1v1h-1v-2h-3v-1H9v-1H8v-1H7V9H6V7H5V6H4V5H0ZM0 11h4v-1h1V9h1v2H5v1H4v1H0ZM9 5h1V4h1V3h2V1h1v1h1v1h1v2h-1v1h-1v1h-1V5h-1v1h-1v1H9Z"/></svg>
+            <span>SHUFFLE</span><b aria-hidden="true">OFF</b>
+          </button>
         </div>
       </div>
     </section>
@@ -381,6 +400,6 @@
     </div>
   </dialog>
   <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
-  <script type="module" src="./script.js?v=2.1.21"></script>
+  <script type="module" src="./script.js?v=2.1.30"></script>
 </body>
 </html>

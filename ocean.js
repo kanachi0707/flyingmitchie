@@ -2,7 +2,7 @@ import * as THREE from "./vendor/three.module.js";
 import { createMitchie } from "./mitchie.js?v=2.0.10";
 import { createOceanWorld } from "./ocean-world.js?v=2.1.19";
 import { createFinish, FINISH_SECONDS } from "./ocean-finish.js?v=2.1.0";
-import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.16";
+import { createOceanRun, COMBO_TIME, BOOST_TIME, STAR_TIME, GOAL_DISTANCE, RANGE, MID, RISE, RADIUS, AURA_RADIUS, ZONE_NAMES, isMilestone } from "./ocean-run.js?v=2.1.22";
 
 export const goalLabel = GOAL_DISTANCE.toLocaleString("en-US") + "m";
 
@@ -423,7 +423,7 @@ export function createOcean(playSound, compact = false) {
       model.scale.setScalar(Math.min(1,(z+212)/26) * (isFish ? 1.26 : 1));
     }
   }
-  function advance(dt,inputX,inputY) {
+  function advance(dt,inputX,inputY,steeringScale = 1) {
     if (run.distance >= GOAL_DISTANCE) {
       finishElapsed += dt;
       mitchie.fly(dt,0,0,32);
@@ -446,7 +446,7 @@ export function createOcean(playSound, compact = false) {
     const x = THREE.MathUtils.clamp(inputX,-1,1)*RANGE;
     const y = MID + THREE.MathUtils.clamp(inputY,-1,1)*RISE;
     const oldX = run.x, oldY = run.y;
-    for(let left=dt;left>0;left-=1/60) run.step(Math.min(left,1/60),x,y,collect);
+    for(let left=dt;left>0;left-=1/60) run.step(Math.min(left,1/60),x,y,collect,steeringScale);
     const vx = (run.x-oldX)/Math.max(dt,.001);
     mitchie.fly(dt,vx,(run.y-oldY)/Math.max(dt,.001),run.speed);
     bank += (-.095*Math.tanh(vx*.055)-bank)*(1-Math.exp(-dt*5));
