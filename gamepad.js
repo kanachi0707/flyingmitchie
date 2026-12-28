@@ -69,9 +69,9 @@ export function setupGamepad({ screen, pause, back }) {
   const initial = {
     intro: "#oceanButton", select: ".stage-option.is-preview", music: ".music-track-button.is-selected",
     result: "#retryButton", help: "#howToPlayCloseButton", share: "#closeShare",
-    pause: "#resumeButton", confirm: "#cancelPauseAction"
+    pause: "#resumeButton", confirm: "#cancelPauseAction", install: "#installClose"
   };
-  const titleOrder = ["soundButton", "oceanButton", "gameModeButton", "musicModeButton", "howToPlayButton"];
+  const titleOrder = ["soundButton", "oceanButton", "gameModeButton", "musicModeButton", "howToPlayButton", "installButton"];
   let pad, timer, lastScreen, active = false, waitForRelease = false;
   let events = createPadEvents();
   const movement = { x: 0, y: 0, boost: 0 };

@@ -108,3 +108,64 @@ window.__startModeFallback = function (modeKey) {
 document.addEventListener("DOMContentLoaded", function () {
   if (!window.__penguinReady) window.__openingFailed();
 });
+
+// Capture the browser event before the opening scene finishes loading.
+(() => {
+  const button = document.querySelector("#installButton");
+  const dialog = document.querySelector("#installDialog");
+  const standalone = matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)");
+  let installed = false;
+  let pendingPrompt;
+
+  function updateVisibility() {
+    button.hidden = installed || standalone.matches || navigator.standalone === true;
+    if (button.hidden && dialog.open) dialog.close();
+  }
+
+  function showGuide() {
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const steps = ios ? [
+      "Safariでこのページを開き、共有ボタンをタップします。",
+      "「ホーム画面に追加」を選び、「追加」をタップします。"
+    ] : /Android/.test(navigator.userAgent) ? [
+      "Chromeでこのページを開き、右上のメニュー（︙）をタップします。",
+      "「ホーム画面に追加」または「インストール」を選び、画面の案内に従います。"
+    ] : [
+      "ChromeやEdgeで開き、アドレスバーのインストールアイコンを選びます。",
+      "表示されない場合は、ブラウザのメニューからショートカットを作成してください。"
+    ];
+    if (!dialog.showModal) return window.alert(steps.join("\n"));
+    document.querySelector("#installSteps").replaceChildren(...steps.map(text => {
+      const item = document.createElement("li");
+      item.textContent = text;
+      return item;
+    }));
+    dialog.showModal();
+  }
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    pendingPrompt = event;
+  });
+  window.addEventListener("appinstalled", () => {
+    installed = true;
+    pendingPrompt = null;
+    updateVisibility();
+  });
+  standalone.addEventListener?.("change", updateVisibility);
+  updateVisibility();
+
+  button.addEventListener("click", async () => {
+    if (!pendingPrompt) return showGuide();
+    const prompt = pendingPrompt;
+    pendingPrompt = null;
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch {
+      if (!button.hidden && !button.closest("[hidden]")) showGuide();
+    }
+  });
+  document.querySelector("#installClose").addEventListener("click", () => dialog.close());
+})();

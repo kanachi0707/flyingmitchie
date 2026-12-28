@@ -1,7 +1,7 @@
 import * as THREE from "./vendor/three.module.js";
 import { loadBests, STORAGE_KEY } from "./best-scores.js";
 import { usesMobileLayout } from "./device-mode.js?v=2.1.8";
-import { setupGamepad } from "./gamepad.js?v=2.1.24";
+import { setupGamepad } from "./gamepad.js?v=2.1.35";
 import { setupResultShare } from "./result-share.js?v=2.1.34";
 import { setupHonors } from "./ocean-honors.js?v=2.1.17";
 import { createMitchie } from "./mitchie.js?v=2.1.31";
@@ -346,6 +346,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   const resultMissLabel = document.querySelector("#resultMissLabel");
   const musicModeButton = document.querySelector("#musicModeButton");
   const howToPlayButton = document.querySelector("#howToPlayButton");
+  const installDialog = document.querySelector("#installDialog");
   const howToPlayModal = document.querySelector("#howToPlayModal");
   const howToPlayCloseButton = document.querySelector("#howToPlayCloseButton");
   const howToPlayBackdrop = document.querySelector(".title-howto-backdrop");
@@ -4831,7 +4832,7 @@ import { createClassicScenery } from "./classic-scenery.js";
   window.addEventListener("keydown", (event) => {
     gamepad.handleMenuKey(event);
     if (event.defaultPrevented) return;
-    if (!openingLoading.hidden || event.isComposing || state.paused || oceanLoading.open || shareDialog.open) return;
+    if (!openingLoading.hidden || event.isComposing || state.paused || oceanLoading.open || shareDialog.open || installDialog.open) return;
     if (event.key === " " && (state.running || event.repeat)) {
       event.preventDefault();
       if (!event.repeat) keyboard.add(" ");
@@ -4904,6 +4905,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       if (!openingLoading.hidden || oceanLoading.open || gameModeLoadPromise) return null;
       if (pauseDialog.open) return pendingAction ? "confirm" : "pause";
       if (shareDialog.open) return "share";
+      if (installDialog.open) return "install";
       if (!howToPlayModal.hidden) return "help";
       if (!state.running && startModePromise) return null;
       return state.screen;
@@ -4914,6 +4916,7 @@ import { createClassicScenery } from "./classic-scenery.js";
       if (view === "pause") closePause(true);
       if (view === "help") closeHowToPlay();
       if (view === "share") shareDialog.close();
+      if (view === "install") installDialog.close();
       if (view === "music") musicBackButton.click();
       if (view === "select" || view === "result") openIntro();
     }

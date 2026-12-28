@@ -42,7 +42,7 @@
   <meta name="twitter:image:alt" content="フライングみっちー OGP画像">
   <meta name="theme-color" content="#80d5ff">
   <meta name="apple-mobile-web-app-title" content="みっちー v2">
-  <script defer src="./boot.js?v=2.1.20"></script>
+  <script defer src="./boot.js?v=2.1.35"></script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-NX9BVP2WS5"></script>
   <link rel="icon" href="./image/fabicon.jpg" type="image/jpeg">
   <link rel="apple-touch-icon" href="./image/apple-touch-icon.png">
@@ -54,7 +54,7 @@
     id="titleFonts" rel="stylesheet" media="print"
   >
   <link rel="stylesheet" href="./style.css?v=2.1.32">
-  <link rel="stylesheet" href="./ocean.css?v=2.1.27">
+  <link rel="stylesheet" href="./ocean.css?v=2.1.35">
   <link rel="stylesheet" href="./result-share.css?v=2.1.34">
 </head>
 <body data-stage="sky" data-screen="intro">
@@ -180,6 +180,13 @@
         </div>
         <div class="title-howto-launch">
           <button id="howToPlayButton" class="secondary-button title-howto-button" type="button">HOW TO PLAY</button>
+          <button id="installButton" class="secondary-button title-howto-button" type="button" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="4"/>
+              <path d="M7.5 12h9M12 7.5v9"/>
+            </svg>
+            ホーム画面に追加
+          </button>
         </div>
         <section id="howToPlayModal" class="title-howto-modal" aria-label="How to play" hidden>
           <button class="title-howto-backdrop" type="button" data-howto-close aria-label="Close how to play"></button>
@@ -384,6 +391,12 @@
     </div>
   </div>
 
+  <dialog id="installDialog" aria-labelledby="installHeading" aria-describedby="installSteps">
+    <img src="./image/icon-192.png" alt="" width="60" height="60">
+    <h2 id="installHeading">ホーム画面に追加</h2>
+    <ol id="installSteps"></ol>
+    <button type="button" id="installClose" class="secondary-button title-howto-button" autofocus>閉じる</button>
+  </dialog>
   <dialog id="shareDialog" aria-labelledby="shareHeading">
     <header>
       <h2 id="shareHeading">Xでシェア</h2>
@@ -403,6 +416,6 @@
     </div>
   </dialog>
   <noscript>このゲームを遊ぶには JavaScript を有効にしてください。</noscript>
-  <script type="module" src="./script.js?v=2.1.34"></script>
+  <script type="module" src="./script.js?v=2.1.35"></script>
 </body>
 </html>
